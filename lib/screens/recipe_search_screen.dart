@@ -1,10 +1,12 @@
 // lib/screens/recipe_search_screen.dart
 
 import 'package:flutter/material.dart';
-import '../services/recipe_service.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/recipe.dart';
-import 'recipe_detail_screen.dart'; // ← импорт нового экрана
+import '../services/recipe_service.dart';
 import '../services/product_service.dart';
+import '../utils/ingredient_normalizer.dart';
+import 'recipe_detail_screen.dart';
 
 class RecipeSearchScreen extends StatefulWidget {
   const RecipeSearchScreen({super.key});
@@ -14,123 +16,230 @@ class RecipeSearchScreen extends StatefulWidget {
 }
 
 class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
-  final List<String> _userIngredients = [];
-  String? _selectedCategory;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  double _matchRatio = 0.6;
+  String _selectedCategory = 'Все категории';
 
   @override
-  void initState() {
-    super.initState();
-    _loadUserIngredients();
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
-  void _loadUserIngredients() {
-    final products = ProductService.products;
-    final ingredients = products.map((p) => p.name).toList();
-    setState(() {
-      _userIngredients.clear();
-      _userIngredients.addAll(ingredients);
-    });
+  // ✅ Полный набор: свои + всегда есть
+  List<String> get _userIngredientsWithAlwaysAvailable {
+    final userNormalized = ProductService.products.map((p) => p.normalizedType).toList();
+    return [
+      ...userNormalized,
+      ...RecipeService.alwaysAvailableIngredients,
+    ];
+  }
+
+  List<Recipe> get _filteredAndSortedRecipes {
+    final recipes = RecipeService.findMatchingRecipes(
+      userIngredients: _userIngredientsWithAlwaysAvailable,
+      minMatchRatio: _matchRatio,
+      category: _selectedCategory != 'Все категории' ? _selectedCategory : null,
+    );
+
+    if (_searchQuery.isNotEmpty) {
+      return recipes.where((recipe) {
+        return recipe.title.toLowerCase().contains(_searchQuery.toLowerCase());
+      }).toList();
+    }
+
+    return recipes;
   }
 
   @override
   Widget build(BuildContext context) {
-    final filteredRecipes = RecipeService.findMatchingRecipes(
-      userIngredients: _userIngredients,
-      category: _selectedCategory,
-    );
+    final categories = ['Все категории', ...RecipeService.categories];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Рецепты'),
-        backgroundColor: Colors.green,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
+        backgroundColor: Colors.orange,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              setState(() {});
+            },
+            tooltip: 'Обновить поиск',
+          ),
+        ],
       ),
       body: Column(
         children: [
-          // Категории
-          if (RecipeService.categories.isNotEmpty)
-            SizedBox(
-              height: 50,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: RecipeService.categories.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: OutlinedButton(
-                        onPressed: () {
-                          setState(() {
-                            _selectedCategory = null;
-                          });
-                        },
-                        child: const Text('Все'),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _searchController,
+                      decoration: const InputDecoration(
+                        hintText: 'Поиск по названию рецепта...',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
                       ),
-                    );
-                  }
-                  final category = RecipeService.categories[index - 1];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: FilterChip(
-                      label: Text(category),
-                      selected: _selectedCategory == category,
-                      onSelected: (selected) {
+                      onChanged: (value) {
                         setState(() {
-                          _selectedCategory = selected ? category : null;
+                          _searchQuery = value.toLowerCase();
                         });
                       },
                     ),
-                  );
-                },
+                    const SizedBox(height: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Минимум совпадений: ${(_matchRatio * 100).toInt()}%'),
+                        Slider(
+                          value: _matchRatio,
+                          min: 0.1,
+                          max: 1.0,
+                          label: '${(_matchRatio * 100).toInt()}%',
+                          onChanged: (value) {
+                            setState(() {
+                              _matchRatio = value;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButton<String>(
+                      value: _selectedCategory,
+                      items: categories.map((category) {
+                        return DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(category),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedCategory = value!;
+                        });
+                      },
+                      isExpanded: true,
+                    ),
+                  ],
+                ),
               ),
             ),
-
-          // Список рецептов
+          ),
           Expanded(
-            child: filteredRecipes.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Нет подходящих рецептов.\nДобавьте больше продуктов!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, color: Colors.grey),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filteredRecipes.length,
-                    itemBuilder: (context, index) {
-                      final recipe = filteredRecipes[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 6),
-                        child: ListTile(
-                          title: Text(recipe.title),
-                          subtitle: Text('${recipe.prepTimeMin} мин • ${recipe.servings} порц.'),
-                          trailing: ElevatedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => RecipeDetailScreen(recipe: recipe),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            ),
-                            child: const Text('Подробно'),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+            child: _buildRecipeList(),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildRecipeList() {
+    final recipes = _filteredAndSortedRecipes;
+    if (recipes.isEmpty) {
+      return const Center(
+        child: Text('Нет подходящих рецептов', style: TextStyle(fontSize: 18, color: Colors.grey)),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(8),
+      itemCount: recipes.length,
+      itemBuilder: (context, index) {
+        final recipe = recipes[index];
+        return _buildRecipeCard(recipe);
+      },
+    );
+  }
+
+  Widget _buildRecipeCard(Recipe recipe) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(12),
+        title: Text(recipe.title),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Совпадений: ${_calculateMatchPercentage(recipe)}%'),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: recipe.ingredients.take(3).map((ing) {
+                final isAvailable = _userIngredientsWithAlwaysAvailable.contains(
+                  IngredientNormalizer.normalize(ing),
+                );
+                return Chip(
+                  label: Text(ing),
+                  backgroundColor: isAvailable ? Colors.green[100] : Colors.red[100],
+                  labelStyle: TextStyle(
+                    color: isAvailable ? Colors.green[900] : Colors.red[900],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.share, color: Colors.blue),
+              onPressed: () => _shareRecipe(recipe),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_forward_ios),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
+                );
+              },
+            ),
+          ],
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
+          );
+        },
+      ),
+    );
+  }
+
+  int _calculateMatchPercentage(Recipe recipe) {
+    final userSet = _userIngredientsWithAlwaysAvailable.toSet();
+    final recipeNames = recipe.detailedIngredients != null
+        ? recipe.detailedIngredients!.map((d) => d.name).toList()
+        : recipe.ingredients;
+    final recipeNormalized = recipeNames
+        .map((ing) => IngredientNormalizer.normalize(ing))
+        .toSet();
+
+    final matches = recipeNormalized.intersection(userSet).length;
+    return (matches / recipeNormalized.length * 100).round();
+  }
+
+  void _shareRecipe(Recipe recipe) {
+    final text = '''
+${recipe.title}
+
+Ингредиенты:
+${recipe.detailedIngredients != null
+        ? recipe.detailedIngredients!.map((d) => '• ${d.name} — ${d.amount} ${d.unit}').join('\n')
+        : recipe.ingredients.map((ing) => '• $ing').join('\n')}
+
+Инструкция:
+${recipe.instructions}
+''';
+    Share.share(text);
   }
 }

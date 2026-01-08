@@ -1,67 +1,68 @@
 // lib/utils/ingredient_normalizer.dart
 
 class IngredientNormalizer {
-  // ✅ Публичный метод — можно вызывать извне
-  static String normalize(String ingredient) {
-    return _normalizeIngredient(ingredient);
+  static String normalize(String name) {
+    if (name.isEmpty) return name;
+    return _normalizeName(name);
   }
 
-  // Приватный метод — внутренний
-  static String _normalizeIngredient(String ing) {
-    final lower = ing.toLowerCase().trim();
-
-    final replacements = {
-      'молоко': ['молок'],
-      'творог': ['творог'],
-      'сыр': ['сыр'],
-      'кефир': ['кефир'],
-      'сметана': ['сметан'],
-      'ряженка': ['ряженк'],
-      'йогурт': ['йогурт'],
-      'масло сливочное': ['масло сливочн', 'сливочное масло'],
-      'масло растительное': ['масло растительн', 'растительное масло', 'подсолнечное масло', 'оливковое масло'],
-      'яйцо': ['яйц', 'яичн'],
-      'фарш мясной': ['фарш мясн', 'фарш говяжий', 'фарш свиной', 'фарш куриный'],
-      'курица': ['куриц', 'цыплёнок'],
-      'говядина': ['говядин'],
-      'свинина': ['свинин'],
-      'рыба': ['рыб', 'сёмга', 'форель', 'тунец', 'горбуша'],
-      'картофель': ['картоф', 'картошк'],
-      'морковь': ['морков'],
-      'лук': ['лук'],
-      'чеснок': ['чеснок'],
-      'капуста': ['капуст'],
-      'помидор': ['помидор', 'томат'],
-      'огурец': ['огурец'],
-      'перец болгарский': ['перец болгарск', 'сладкий перец'],
-      'рис': ['рис'],
-      'гречка': ['гречк'],
-      'овсянка': ['овсянк'],
-      'мука': ['мук', 'мука'],
-      'соль': ['соль'],
-      'сахар': ['сахар'],
-      'вода': ['вода'],
-    };
-
-    for (final entry in replacements.entries) {
-      final keyword = entry.key;
-      final patterns = entry.value;
-      for (final pattern in patterns) {
-        if (lower.contains(pattern)) {
-          return keyword;
-        }
-      }
-    }
-
-    return lower; // Если не найдено — возвращаем как есть
+  static List<String> normalizeList(List<String> names) {
+    return names.map(normalize).toList();
   }
 
-  // Метод для нормализации списка (для поиска рецептов)
-  static Set<String> normalizeList(List<String> ingredients) {
-    final Set<String> normalized = {};
-    for (String ing in ingredients) {
-      normalized.add(normalize(ing));
+  static String _normalizeName(String name) {
+    final lower = name.toLowerCase().trim();
+
+    // 🔄 Определяем правила в порядке убывания длины (самые длинные — первыми)
+    final rules = [
+      // Сливочное масло
+      if (lower.contains('сливочное масло') || lower.contains('масло сливочное'))
+        'сливочное масло',
+
+      // Растительное масло
+      if (lower.contains('растительное масло') ||
+          lower.contains('масло растительное') ||
+          lower.contains('подсолнечное масло') ||
+          lower.contains('оливковое масло'))
+        'растительное масло',
+
+      // Остальные продукты
+      if (lower.contains('молок') || lower.contains('молочн')) 'молоко',
+      if (lower.contains('творог')) 'творог',
+      if (lower.contains('сыр')) 'сыр',
+      if (lower.contains('кефир')) 'кефир',
+      if (lower.contains('сметан')) 'сметана',
+      if (lower.contains('ряженк')) 'ряженка',
+      if (lower.contains('йогурт')) 'йогурт',
+      if (lower.contains('яйц') || lower.contains('яичн')) 'яйцо',
+      if (lower.contains('фарш') && (lower.contains('мяс') || lower.contains('говяж') || lower.contains('свин') || lower.contains('кури'))) 'фарш мясной',
+      if (lower.contains('куриц') || lower.contains('цыплёнок')) 'курица',
+      if (lower.contains('говядин')) 'говядина',
+      if (lower.contains('свинин')) 'свинина',
+      if (lower.contains('рыб') || lower.contains('сёмга') || lower.contains('форель') || lower.contains('тунец') || lower.contains('горбуша')) 'рыба',
+      if (lower.contains('картоф') || lower.contains('картошк')) 'картофель',
+      if (lower.contains('морков')) 'морковь',
+      if (lower.contains('лук') && !lower.contains('чесн')) 'лук',
+      if (lower.contains('чеснок')) 'чеснок',
+      if (lower.contains('капуст')) 'капуста',
+      if (lower.contains('помидор') || lower.contains('томат')) 'помидор',
+      if (lower.contains('огурец')) 'огурец',
+      if (lower.contains('перец болгарск') || lower.contains('сладкий перец')) 'перец болгарский',
+      if (lower.contains('рис')) 'рис',
+      if (lower.contains('гречк')) 'гречка',
+      if (lower.contains('овсянк')) 'овсянка',
+      if (lower.contains('мук') || lower.contains('мука')) 'мука',
+      if (lower.contains('соль')) 'соль',
+      if (lower.contains('сахар')) 'сахар',
+      if (lower.contains('вода')) 'вода',
+    ];
+
+    // Возвращаем первое найденное совпадение
+    if (rules.isNotEmpty) {
+      return rules[0];
     }
-    return normalized;
+
+    // Если ничего не нашлось — возвращаем как есть
+    return lower;
   }
 }
