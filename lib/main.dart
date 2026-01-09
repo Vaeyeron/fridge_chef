@@ -4,15 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'services/recipe_service.dart';
 import 'services/product_service.dart';
-import 'screens/recipe_search_screen.dart';
 import 'screens/all_products_screen.dart';
+import 'screens/recipe_search_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Загружаем данные при старте
+
   await RecipeService.loadRecipes();
-  await ProductService.loadAllFoodItems();
   await ProductService.loadProducts();
 
   runApp(const MyApp());
@@ -26,18 +24,20 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'FridgeChef',
       theme: ThemeData(
-        primarySwatch: Colors.green,
-        useMaterial3: true,
+        primarySwatch: Colors.orange,
+        fontFamily: 'Roboto',
       ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('ru', 'RU'),
-      ],
+      supportedLocales: const [Locale('ru')],
       home: const HomeScreen(),
+      routes: {
+        '/recipes': (context) => const RecipeSearchScreen(),
+        '/products': (context) => const AllProductsScreen(),
+      },
     );
   }
 }
@@ -50,34 +50,38 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
+  int _selectedIndex = 0;
 
-  final List<Widget> _screens = const [
-    RecipeSearchScreen(),   // Вкладка 0: Рецепты
-    AllProductsScreen(),    // Вкладка 1: Ваши продукты
+  static final List<Widget> _widgetOptions = <Widget>[
+    const RecipeSearchScreen(),
+    const AllProductsScreen(),
   ];
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      // ✅ УБРАЛИ AppBar — теперь его нет совсем
+      body: _widgetOptions.elementAt(_selectedIndex),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
+        items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
-            icon: Icon(Icons.restaurant),
+            icon: Icon(Icons.restaurant_menu),
             label: 'Рецепты',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.kitchen),
+            icon: Icon(Icons.inventory),
             label: 'Ваши продукты',
           ),
         ],
+        currentIndex: _selectedIndex,
+        selectedItemColor: Colors.orange,
+        onTap: _onItemTapped,
       ),
     );
   }

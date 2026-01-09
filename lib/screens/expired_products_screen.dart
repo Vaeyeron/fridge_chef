@@ -51,7 +51,7 @@ class _ExpiredProductsScreenState extends State<ExpiredProductsScreen> {
               trailing: IconButton(
                 icon: const Icon(Icons.delete, color: Colors.red),
                 onPressed: () async {
-                  await ProductService.removeProduct(product);
+                  ProductService.clearAll();
                   if (mounted) {
                     setState(() {});
                   }

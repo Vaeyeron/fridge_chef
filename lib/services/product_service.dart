@@ -1,54 +1,98 @@
 // lib/services/product_service.dart
 
 import 'dart:convert';
-import 'package:flutter/services.dart'; // ← для rootBundle
-import 'package:shared_preferences/shared_preferences.dart'; // ← для SharedPreferences
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 
 class ProductService {
-  static List<Product> _products = [];
-  static List<String> _allFoodItems = [];
-
+  static final List<Product> _products = [];
   static List<Product> get products => List.unmodifiable(_products);
-  static List<String> get allFoodItems => List.unmodifiable(_allFoodItems);
 
-  static Future<void> loadAllFoodItems() async {
-    final String data = await rootBundle.loadString('assets/data/all_food_items.txt');
-    _allFoodItems = data.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-  }
+  static final List<String> allFoodItems = [
+    'молоко',
+    'яйцо',
+    'сыр',
+    'творог',
+    'кефир',
+    'сметана',
+    'ряженка',
+    'йогурт',
+    'масло сливочное',
+    'масло растительное',
+    'соль',
+    'сахар',
+    'вода',
+    'мука',
+    'рис',
+    'гречка',
+    'овсянка',
+    'картофель',
+    'лук',
+    'чеснок',
+    'морковь',
+    'капуста',
+    'помидор',
+    'огурец',
+    'перец болгарский',
+    'курица',
+    'говядина',
+    'свинина',
+    'рыба',
+    'фарш мясной',
+    'макароны',
+    'хлеб',
+    'укроп',
+    'петрушка',
+    'уксус',
+    'лавровый лист',
+    'перец чёрный',
+  ];
 
+  // Загрузка при старте
   static Future<void> loadProducts() async {
     final prefs = await SharedPreferences.getInstance();
-    final productJsons = prefs.getStringList('user_products_v2');
-
-    if (productJsons != null) {
+    final jsonString = prefs.getString('products');
+    if (jsonString != null) {
+      final List<dynamic> jsonList = json.decode(jsonString);
       _products.clear();
-      for (var jsonStr in productJsons) {
-        final json = jsonDecode(jsonStr);
-        _products.add(Product.fromJson(json));
-      }
+      _products.addAll(jsonList.map((e) => Product.fromJson(e as Map<String, dynamic>)));
     }
   }
 
-  static void addProduct(Product product) {
-    _products.add(product);
-    _saveProducts(); // ✅ Вызов сохранения
-  }
-
-  static Future<void> removeProduct(Product product) async {
-    _products.remove(product);
-    await _saveProducts(); // ✅ Сохраняем после удаления
-  }
-
-  static Future<void> clear() async {
-    _products.clear();
-    await _saveProducts(); // ✅ Очищаем и сохраняем
-  }
-
-  // ✅ НОВЫЙ МЕТОД: сохранение продуктов
+  // Сохранение после любого изменения
   static Future<void> _saveProducts() async {
     final prefs = await SharedPreferences.getInstance();
-    final productJsons = _products.map((p) => jsonEncode(p.toJson())).toList();
-    await prefs.setStringList('user_products_v2', productJsons);
+    final jsonList = _products.map((p) => p.toJson()).toList();
+    final jsonString = json.encode(jsonList);
+    await prefs.setString('products', jsonString);
+  }
+
+  // Добавить продукт
+  static Future<void> addProduct(Product product) async {
+    _products.add(product);
+    await _saveProducts();
+  }
+
+  // Удалить по индексу
+  static Future<void> removeProductAt(int index) async {
+    if (index >= 0 && index < _products.length) {
+      _products.removeAt(index);
+      await _saveProducts();
+    }
+  }
+
+  // Обновить по индексу
+  static Future<void> updateProductAt(int index, Product updated) async {
+    if (index >= 0 && index < _products.length) {
+      _products[index] = updated;
+      await _saveProducts();
+    }
+  }
+
+  // Очистить всё
+  static Future<void> clearAll() async {
+    _products.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('products');
   }
 }

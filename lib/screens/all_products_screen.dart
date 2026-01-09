@@ -144,9 +144,10 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                                     child: const Text('Отмена'),
                                   ),
                                   TextButton(
-                                    onPressed: () async {
-                                      await ProductService.clear();
-                                      if (context.mounted) Navigator.of(context).pop();
+                                    onPressed: () {
+                                      ProductService.clearAll(); // ✅ Используем clearAll
+                                      if (mounted) setState(() {});
+                                      Navigator.of(context).pop();
                                     },
                                     child: const Text('Удалить всё'),
                                   ),
@@ -253,21 +254,85 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
         initiallyExpanded: products.length <= 3,
         children: products.map((product) {
           return ListTile(
+            key: ObjectKey(product), // ✅ Ключ для корректного удаления
             leading: isExpired
                 ? const Icon(Icons.warning, color: Colors.red)
                 : const Icon(Icons.kitchen, color: Colors.green),
-            title: Text('${product.name} — ${product.amount.toStringAsFixed(product.amount == product.amount.toInt() ? 0 : 1)} ${product.unit}'),
-            subtitle: isExpired
-                ? Text('Просрочено: ${DateFormat('dd.MM.yyyy').format(product.expiryDate!)}')
-                : (product.expiryDate != null
-                    ? Text('До ${DateFormat('dd.MM.yyyy').format(product.expiryDate!)}')
-                    : const Text('Без срока')),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () async {
-                await ProductService.removeProduct(product);
-                if (mounted) setState(() {});
-              },
+            title: Text(product.name),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${product.amount.toStringAsFixed(product.amount == product.amount.toInt() ? 0 : 1)} ${product.unit}'),
+                if (isExpired)
+                  Text('Просрочено: ${DateFormat('dd.MM.yyyy').format(product.expiryDate!)}')
+                else if (product.expiryDate != null)
+                  Text('До ${DateFormat('dd.MM.yyyy').format(product.expiryDate!)}')
+                else
+                  const Text('Без срока'),
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Кнопка "-"
+                IconButton(
+                  icon: const Icon(Icons.remove, size: 18),
+                  onPressed: () {
+                    if (product.amount > 1) {
+                      final updated = Product(
+                        name: product.name,
+                        amount: product.amount - 1,
+                        unit: product.unit,
+                        expiryDate: product.expiryDate,
+                        category: product.category,
+                      );
+                      final index = ProductService.products.indexOf(product);
+                      if (index != -1) {
+                        ProductService.updateProductAt(index, updated);
+                        setState(() {});
+                      }
+                    }
+                  },
+                  tooltip: 'Уменьшить количество',
+                ),
+                // Текущее количество
+                Text(
+                  '${product.amount.toInt()}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                // Кнопка "+"
+                IconButton(
+                  icon: const Icon(Icons.add, size: 18),
+                  onPressed: () {
+                    final updated = Product(
+                      name: product.name,
+                      amount: product.amount + 1,
+                      unit: product.unit,
+                      expiryDate: product.expiryDate,
+                      category: product.category,
+                    );
+                    final index = ProductService.products.indexOf(product);
+                    if (index != -1) {
+                      ProductService.updateProductAt(index, updated);
+                      setState(() {});
+                    }
+                  },
+                  tooltip: 'Увеличить количество',
+                ),
+                // Кнопка удаления
+                IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                  onPressed: () {
+                    final index = ProductService.products.indexOf(product);
+                    if (index != -1) {
+                      ProductService.removeProductAt(index); // ✅ Удаление по индексу
+                      setState(() {});
+                    }
+                  },
+                  tooltip: 'Удалить',
+                ),
+              ],
             ),
           );
         }).toList(),
