@@ -5,8 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/product.dart';
 import '../models/recipe.dart';
 import '../services/product_service.dart';
-import '../services/recipe_service.dart'; // ← для alwaysAvailableIngredients
-import '../utils/ingredient_normalizer.dart';
+import '../services/recipe_service.dart';
 import '../utils/unit_converter.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
@@ -19,97 +18,29 @@ class RecipeDetailScreen extends StatefulWidget {
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
-  String _normalize(String name) {
-    return IngredientNormalizer.normalize(name);
-  }
-
-  // ✅ Получаем ВСЕ доступные ингредиенты: свои + всегда есть
-  List<AvailableIngredient> _getAvailableIngredients() {
-    final List<AvailableIngredient> available = [];
-
-    // 1. Добавляем продукты пользователя
-    for (final product in ProductService.products) {
-      available.add(AvailableIngredient(
-        name: product.name,
-        normalized: _normalize(product.name),
-        amount: product.amount,
-        unit: product.unit,
-      ));
+    // ✅ Получаем доступные ингредиенты по точному имени
+    Set<String> get _availableNames {
+      return ProductService.products.map((p) => p.name).toSet();
     }
 
-    // 2. Добавляем "всегда есть" с большим количеством (например, 9999)
-    for (final ing in RecipeService.alwaysAvailableIngredients) {
-      // Определяем разумную единицу
-      String unit = 'г';
-      if (ing == 'вода') unit = 'мл';
-      if (ing == 'растительное масло') unit = 'мл';
+    List<MissingIngredient> _getMissingIngredients() {
+    final myProductNames = ProductService.products.map((p) => p.name).toSet();
+    final alwaysAvailable = RecipeService.alwaysAvailableIngredients.toSet();
+    final missing = <MissingIngredient>[];
 
-      available.add(AvailableIngredient(
-        name: ing,
-        normalized: _normalize(ing),
-        amount: 9999, // "неограниченно"
-        unit: unit,
-      ));
-    }
-
-    return available;
-  }
-
-  List<MissingIngredient> _getMissingIngredients() {
-    final List<MissingIngredient> missing = [];
-    final availableList = _getAvailableIngredients();
-
-    if (widget.recipe.detailedIngredients == null) {
+    if (widget.recipe.detailedIngredients != null) {
+      for (final d in widget.recipe.detailedIngredients!) {
+        final isAvailable = myProductNames.contains(d.name) || alwaysAvailable.contains(d.name);
+        if (!isAvailable) {
+          missing.add(MissingIngredient(name: d.name, amount: d.amount, unit: d.unit));
+        }
+      }
+    } else {
       for (final ing in widget.recipe.ingredients) {
-        final normalized = _normalize(ing);
-        final has = availableList.any((a) => a.normalized == normalized);
-        if (!has) {
+        final isAvailable = myProductNames.contains(ing) || alwaysAvailable.contains(ing);
+        if (!isAvailable) {
           missing.add(MissingIngredient(name: ing, amount: 1, unit: 'шт'));
         }
-      }
-      return missing;
-    }
-
-    // Сравниваем с учётом количества и "всегда есть"
-    for (final required in widget.recipe.detailedIngredients!) {
-      final requiredName = required.name;
-      final requiredAmount = required.amount;
-      final requiredUnit = required.unit;
-      final normalizedRequired = _normalize(requiredName);
-
-      double availableInBase = 0;
-
-      for (final avail in availableList) {
-        if (avail.normalized == normalizedRequired) {
-          if (UnitConverter.canCompare(avail.unit, requiredUnit)) {
-            final availInBase = UnitConverter.convertToBase(avail.amount, avail.unit);
-            availableInBase += availInBase;
-          }
-        }
-      }
-
-      final requiredInBase = UnitConverter.convertToBase(requiredAmount, requiredUnit);
-
-      if (availableInBase < requiredInBase) {
-        final neededInBase = requiredInBase - availableInBase;
-        
-        double displayAmount = neededInBase;
-        String displayUnit = requiredUnit;
-
-        final lowerUnit = requiredUnit.toLowerCase();
-        if ((lowerUnit.contains('л') || lowerUnit.contains('литр')) && displayAmount >= 1000) {
-          displayAmount /= 1000;
-          displayUnit = 'л';
-        } else if ((lowerUnit.contains('кг') || lowerUnit.contains('килограмм')) && displayAmount >= 1000) {
-          displayAmount /= 1000;
-          displayUnit = 'кг';
-        }
-
-        missing.add(MissingIngredient(
-          name: requiredName,
-          amount: displayAmount,
-          unit: displayUnit,
-        ));
       }
     }
 
@@ -301,10 +232,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Widget _buildIngredientsSection(Recipe recipe, List<MissingIngredient> missing) {
+    // ✅ Создаём Set имён недостающих ингредиентов
+    final missingNames = missing.map((m) => m.name).toSet();
+
     return _buildSection('Ингредиенты', children: [
       if (recipe.detailedIngredients != null && recipe.detailedIngredients!.isNotEmpty)
         ...recipe.detailedIngredients!.map((detail) {
-          final isMissing = missing.any((m) => m.name == detail.name);
+          final isMissing = missingNames.contains(detail.name);
           final amountStr = detail.amount == detail.amount.toInt()
               ? detail.amount.toInt().toString()
               : detail.amount.toStringAsFixed(detail.amount % 1 == 0 ? 0 : 1);
@@ -321,7 +255,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         }).toList()
       else
         ...recipe.ingredients.map((ing) {
-          final isMissing = missing.any((m) => m.name == ing);
+          final isMissing = missingNames.contains(ing);
           return Chip(
             label: Text(ing),
             backgroundColor: isMissing ? Colors.red[100] : Colors.green[100],
@@ -376,20 +310,6 @@ ${widget.recipe.steps != null && widget.recipe.steps!.isNotEmpty
 }
 
 // Вспомогательные классы
-class AvailableIngredient {
-  final String name;
-  final String normalized;
-  final double amount;
-  final String unit;
-
-  AvailableIngredient({
-    required this.name,
-    required this.normalized,
-    required this.amount,
-    required this.unit,
-  });
-}
-
 class MissingIngredient {
   final String name;
   final double amount;

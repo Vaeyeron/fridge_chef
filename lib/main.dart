@@ -6,6 +6,7 @@ import 'services/recipe_service.dart';
 import 'services/product_service.dart';
 import 'screens/all_products_screen.dart';
 import 'screens/recipe_search_screen.dart';
+import 'utils/ingredient_normalizer.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,17 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    print('🔍 Мои продукты:');
+    for (final p in ProductService.products) {
+      final normalized = IngredientNormalizer.normalize(p.name);
+      print('  - ${p.name} → normalized: $normalized');
+    }
+
+    print('✅ Always available:');
+    for (final ing in RecipeService.alwaysAvailableIngredients) {
+      final normalized = IngredientNormalizer.normalize(ing);
+      print('  - $ing → normalized: $normalized');
+    }
     return MaterialApp(
       title: 'FridgeChef',
       theme: ThemeData(

@@ -159,6 +159,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   }
 
   Widget _buildRecipeCard(Recipe recipe) {
+    final availableSet = _userIngredientsWithAlwaysAvailable.toSet();
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
@@ -173,9 +174,8 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
               spacing: 4,
               runSpacing: 4,
               children: recipe.ingredients.take(3).map((ing) {
-                final isAvailable = _userIngredientsWithAlwaysAvailable.contains(
-                  IngredientNormalizer.normalize(ing),
-                );
+                final normalized = IngredientNormalizer.normalize(ing);
+                final isAvailable = availableSet.contains(normalized);
                 return Chip(
                   label: Text(ing),
                   backgroundColor: isAvailable ? Colors.green[100] : Colors.red[100],
