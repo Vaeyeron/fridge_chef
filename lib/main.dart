@@ -10,7 +10,6 @@ import 'services/recipe_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Загружаем продукты и рецепты при старте
   await ProductService.loadProducts();
   await RecipeService.loadRecipes();
 
@@ -49,7 +48,7 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0; // ← теперь 0 = Рецепты
+  int _currentIndex = 0;
 
   final List<Widget> _screens = const [
     RecipeSearchScreen(),   // ← первая вкладка

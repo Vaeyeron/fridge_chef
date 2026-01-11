@@ -193,6 +193,16 @@ class RecipeService {
   }
 
   static List<Recipe> get recipes => List.unmodifiable(_recipes);
+
+  static List<String> get cuisines {
+  final Set<String> unique = {};
+  for (final recipe in _recipes) {
+    if (recipe.cuisine != null) {
+      unique.add(recipe.cuisine!);
+    }
+  }
+  return unique.toList()..sort();
+}
 }
 
 class MissingIngredient {
