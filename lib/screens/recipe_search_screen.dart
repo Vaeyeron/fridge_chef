@@ -25,13 +25,18 @@ class RecipeSearchScreen extends StatefulWidget {
 class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   late TextEditingController _searchController;
   late String _searchQuery;
-  late String _selectedCategory;      // ← Категория блюда: завтрак, супы...
+  late String _selectedCategory;
   late String _selectedDifficulty;
   late String _selectedCuisine;
   late RangeValues _calorieRange;
   bool _showAllRecipes = false;
 
-  // Списки для выпадающих меню
+  // Копии для отмены изменений в модалке
+  late String _tempCategory;
+  late String _tempDifficulty;
+  late String _tempCuisine;
+  late RangeValues _tempCalorieRange;
+
   List<String> get categories => ['Все категории', ...RecipeService.categories];
   List<String> get difficulties => ['Любая', 'легко', 'средне', 'сложно'];
   List<String> get cuisines => ['Любая', ...RecipeService.cuisines];
@@ -60,27 +65,18 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   List<Recipe> get _filteredAndSortedRecipes {
     List<Recipe> recipes = _showAllRecipes ? RecipeService.recipes : _getAvailableRecipes();
 
-    // Фильтр по названию
     if (_searchQuery.isNotEmpty) {
       recipes = recipes.where((r) => r.title.toLowerCase().contains(_searchQuery)).toList();
     }
-
-    // Фильтр по категории блюда (например: "завтрак", "супы")
     if (_selectedCategory != 'Все категории') {
       recipes = recipes.where((r) => r.category == _selectedCategory).toList();
     }
-
-    // Фильтр по сложности
     if (_selectedDifficulty != 'Любая') {
       recipes = recipes.where((r) => r.difficulty == _selectedDifficulty).toList();
     }
-
-    // Фильтр по кухне
     if (_selectedCuisine != 'Любая') {
       recipes = recipes.where((r) => r.cuisine == _selectedCuisine).toList();
     }
-
-    // Фильтр по калориям
     recipes = recipes.where((r) {
       if (r.calories == null) return true;
       return r.calories! >= _calorieRange.start && r.calories! <= _calorieRange.end;
@@ -98,7 +94,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     return RecipeService.findMatchingRecipes(
       userProducts: activeProducts,
       minMatchRatio: 0.0,
-      category: null, // фильтрация будет ниже
+      category: null,
     );
   }
 
@@ -111,6 +107,108 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     return missing.isEmpty;
   }
 
+  void _openFilters() {
+    // Инициализация временных значений
+    _tempCategory = _selectedCategory;
+    _tempDifficulty = _selectedDifficulty;
+    _tempCuisine = _selectedCuisine;
+    _tempCalorieRange = _calorieRange;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Фильтры', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+
+              // Категория
+              DropdownButtonFormField<String>(
+                value: _tempCategory,
+                items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                onChanged: (value) => setState(() => _tempCategory = value!),
+                decoration: const InputDecoration(labelText: 'Категория'),
+              ),
+              const SizedBox(height: 12),
+
+              // Сложность
+              DropdownButtonFormField<String>(
+                value: _tempDifficulty,
+                items: difficulties.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                onChanged: (value) => setState(() => _tempDifficulty = value!),
+                decoration: const InputDecoration(labelText: 'Сложность'),
+              ),
+              const SizedBox(height: 12),
+
+              // Кухня
+              DropdownButtonFormField<String>(
+                value: _tempCuisine,
+                items: cuisines.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                onChanged: (value) => setState(() => _tempCuisine = value!),
+                decoration: const InputDecoration(labelText: 'Кухня'),
+              ),
+              const SizedBox(height: 12),
+
+              // Калории
+              const Text('Калории (на всё блюдо)', style: TextStyle(fontWeight: FontWeight.w500)),
+              RangeSlider(
+                values: _tempCalorieRange,
+                min: 0,
+                max: 2000,
+                divisions: 20,
+                labels: RangeLabels(
+                  _tempCalorieRange.start.round().toString(),
+                  _tempCalorieRange.end.round().toString(),
+                ),
+                onChanged: (RangeValues values) {
+                  setState(() {
+                    _tempCalorieRange = values;
+                  });
+                },
+              ),
+              const SizedBox(height: 24),
+
+              // Кнопки
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(context); // Отмена
+                      },
+                      child: const Text('Отмена'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        // Применить изменения
+                        setState(() {
+                          _selectedCategory = _tempCategory;
+                          _selectedDifficulty = _tempDifficulty;
+                          _selectedCuisine = _tempCuisine;
+                          _calorieRange = _tempCalorieRange;
+                        });
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Применить'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -119,16 +217,20 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
         backgroundColor: Colors.orange,
         actions: [
           IconButton(
+            icon: const Icon(Icons.filter_list, color: Colors.white),
+            onPressed: _openFilters,
+            tooltip: 'Фильтры',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _refreshRecipes,
             tooltip: 'Обновить список',
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(kToolbarHeight + 80),
+          preferredSize: const Size.fromHeight(kToolbarHeight + 60),
           child: Column(
             children: [
-              // Поиск
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: TextField(
@@ -147,7 +249,6 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
                   },
                 ),
               ),
-              // Переключатель режима
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: SegmentedButton<String>(
@@ -167,123 +268,50 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          // Фильтры
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedCategory,
-                    items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                    onChanged: (value) => setState(() => _selectedCategory = value!),
-                    decoration: const InputDecoration(labelText: 'Категория'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedDifficulty,
-                    items: difficulties.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-                    onChanged: (value) => setState(() => _selectedDifficulty = value!),
-                    decoration: const InputDecoration(labelText: 'Сложность'),
-                  ),
-                ),
-              ],
-            ),
-          ),
+      body: _filteredAndSortedRecipes.isEmpty
+          ? const Center(child: Text('Рецепты не найдены'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(8),
+              itemCount: _filteredAndSortedRecipes.length,
+              itemBuilder: (context, index) {
+                final recipe = _filteredAndSortedRecipes[index];
+                final canCook = _canCookRecipe(recipe);
 
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedCuisine,
-                    items: cuisines.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                    onChanged: (value) => setState(() => _selectedCuisine = value!),
-                    decoration: const InputDecoration(labelText: 'Кухня'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Калории (на всё блюдо)', style: TextStyle(fontSize: 12)),
-                      RangeSlider(
-                        values: _calorieRange,
-                        min: 0,
-                        max: 2000,
-                        divisions: 20,
-                        labels: RangeLabels(
-                          _calorieRange.start.round().toString(),
-                          _calorieRange.end.round().toString(),
-                        ),
-                        onChanged: (RangeValues values) {
-                          setState(() {
-                            _calorieRange = values;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Список рецептов
-          Expanded(
-            child: _filteredAndSortedRecipes.isEmpty
-                ? const Center(child: Text('Рецепты не найдены'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: _filteredAndSortedRecipes.length,
-                    itemBuilder: (context, index) {
-                      final recipe = _filteredAndSortedRecipes[index];
-                      final canCook = _canCookRecipe(recipe);
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(12),
-                          leading: recipe.imageUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.asset(
-                                    'assets/images/${recipe.imageUrl!}',
-                                    width: 60,
-                                    height: 60,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        const Icon(Icons.restaurant_menu, size: 48),
-                                  ),
-                                )
-                              : const Icon(Icons.restaurant_menu, size: 48),
-                          title: Text(recipe.title),
-                          subtitle: _buildSubtitle(recipe, canCook),
-                          trailing: Icon(
-                            canCook ? Icons.check_circle : Icons.warning,
-                            color: canCook ? Colors.green : Colors.orange,
-                          ),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => RecipeDetailScreen(recipe: recipe),
-                              ),
-                            );
-                          },
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(12),
+                    leading: recipe.imageUrl != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                              'assets/images/${recipe.imageUrl!}',
+                              width: 60,
+                              height: 60,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(Icons.restaurant_menu, size: 48),
+                            ),
+                          )
+                        : const Icon(Icons.restaurant_menu, size: 48),
+                    title: Text(recipe.title),
+                    subtitle: _buildSubtitle(recipe, canCook),
+                    trailing: Icon(
+                      canCook ? Icons.check_circle : Icons.warning,
+                      color: canCook ? Colors.green : Colors.orange,
+                    ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RecipeDetailScreen(recipe: recipe),
                         ),
                       );
                     },
                   ),
-          ),
-        ],
-      ),
+                );
+              },
+            ),
     );
   }
 
