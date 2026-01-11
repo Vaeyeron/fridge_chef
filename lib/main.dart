@@ -49,11 +49,11 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
+  int _currentIndex = 0; // ← теперь 0 = Рецепты
 
   final List<Widget> _screens = const [
-    AllProductsScreen(),
-    RecipeSearchScreen(),
+    RecipeSearchScreen(),   // ← первая вкладка
+    AllProductsScreen(),    // ← вторая вкладка
   ];
 
   @override
@@ -69,12 +69,12 @@ class _MainScreenState extends State<MainScreen> {
         },
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.kitchen),
-            label: 'Продукты',
-          ),
-          BottomNavigationBarItem(
             icon: Icon(Icons.restaurant),
             label: 'Рецепты',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.kitchen),
+            label: 'Продукты',
           ),
         ],
       ),

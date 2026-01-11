@@ -2,9 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import '../models/product.dart';
 import '../models/recipe.dart';
 import '../services/product_service.dart';
 import '../services/recipe_service.dart';
+import '../services/recipe_service.dart'; // ← должен быть
 
 class RecipeDetailScreen extends StatefulWidget {
   final Recipe recipe;
@@ -16,14 +18,14 @@ class RecipeDetailScreen extends StatefulWidget {
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
-  List<MissingIngredient> _getMissingIngredients() {
+  List<MissingIngredientDetail> _getMissingIngredients() {
     return RecipeService.getMissingIngredients(widget.recipe, ProductService.products);
   }
 
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
-    final missing = _getMissingIngredients();
+    final List<MissingIngredientDetail> missing = _getMissingIngredients();
     final canCook = missing.isEmpty;
 
     return Scaffold(
@@ -82,6 +84,32 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             ),
             const SizedBox(height: 16),
 
+            // ✅ БЛОК "НЕДОСТАТОЧНО ИНГРЕДИЕНТОВ" — СРАЗУ ПОСЛЕ ОСНОВНОЙ ИНФОРМАЦИИ
+            if (!canCook)
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.red[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '❌ Недостаточно ингредиентов',
+                      style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    ...missing.map((m) {
+                      final reqStr = '${m.requiredAmount.toStringAsFixed(m.requiredAmount % 1 == 0 ? 0 : 1)} ${m.requiredUnit}';
+                      final availStr = '${m.availableAmount.toStringAsFixed(m.availableAmount % 1 == 0 ? 0 : 1)} ${m.availableUnit}';
+                      return Text('• $reqStr ${m.name} (у вас $availStr)');
+                    }).toList(),
+                  ],
+                ),
+              ),
+
             // Посуда
             if (recipe.equipment != null && recipe.equipment!.isNotEmpty)
               _buildSection('Посуда / Оборудование', children: [
@@ -101,7 +129,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             // Ингредиенты
             _buildIngredientsSection(recipe, missing),
 
-            // Пошагово
+            // Пошагово или инструкция
             if (recipe.steps != null && recipe.steps!.isNotEmpty)
               _buildSection('Пошагово', children: [
                 ...recipe.steps!.map((step) {
@@ -153,33 +181,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   style: const TextStyle(fontSize: 16, height: 1.5),
                 ),
               ]),
-
-            // Статус недостатка
-            if (!canCook)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red[50],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '❌ Недостаточно ингредиентов',
-                      style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Не хватает:'),
-                    ...missing.map((m) {
-                      final amountStr = m.amount == m.amount.toInt()
-                          ? m.amount.toInt().toString()
-                          : m.amount.toStringAsFixed(m.amount % 1 == 0 ? 0 : 1);
-                      return Text('• ${m.name} — $amountStr ${m.unit}');
-                    }).toList(),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
@@ -204,9 +205,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  Widget _buildIngredientsSection(Recipe recipe, List<MissingIngredient> missing) {
-    // Создаём Set имён недостающих ингредиентов — только непустые имена
-    final missingNames = missing.where((m) => m.name != null).map((m) => m.name!).toSet();
+  Widget _buildIngredientsSection(Recipe recipe, List<MissingIngredientDetail> missing) {
+    final missingNames = missing.map((m) => m.name).toSet();
 
     return _buildSection('Ингредиенты', children: [
       if (recipe.detailedIngredients != null && recipe.detailedIngredients!.isNotEmpty)

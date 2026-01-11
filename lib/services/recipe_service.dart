@@ -78,12 +78,12 @@ class RecipeService {
       ..sort((a, b) => _calculateMatch(b, userProducts).compareTo(_calculateMatch(a, userProducts)));
   }
 
-  // Метод для получения недостающих ингредиентов (для RecipeDetailScreen)
-  static List<MissingIngredient> getMissingIngredients(Recipe recipe, List<Product> userProducts) {
+  // Метод для получения недостающих ингредиентов с точным расчётом нехватки
+  static List<MissingIngredientDetail> getMissingIngredients(Recipe recipe, List<Product> userProducts) {
     final recipeIngredients = recipe.detailedIngredients ?? 
         recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
-    final missing = <MissingIngredient>[];
+    final missing = <MissingIngredientDetail>[];
 
     for (final req in recipeIngredients) {
       final requiredType = normalizeIngredient(req.name);
@@ -94,16 +94,24 @@ class RecipeService {
 
       final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
 
-      if (found == null) {
-        missing.add(MissingIngredient(name: req.name, amount: req.amount, unit: req.unit));
-      } else {
-        final requiredInBase = convertToBase(req.amount, req.unit);
-        final availableInBase = convertToBase(found.amount, found.unit);
+      final requiredInBase = convertToBase(req.amount, req.unit);
+      final availableInBase = found != null ? convertToBase(found.amount, found.unit) : 0.0;
 
-        if (availableInBase < requiredInBase) {
-          // Считаем, сколько не хватает
-          missing.add(MissingIngredient(name: req.name, amount: req.amount, unit: req.unit));
-        }
+      if (availableInBase < requiredInBase) {
+        // Считаем, сколько не хватает в базовых единицах
+        final deficitInBase = requiredInBase - availableInBase;
+
+        // Для отображения — возвращаем требуемое и имеющееся
+        missing.add(
+          MissingIngredientDetail(
+            name: req.name,
+            requiredAmount: req.amount,
+            requiredUnit: req.unit,
+            availableAmount: found?.amount ?? 0.0,
+            availableUnit: found?.unit ?? 'шт',
+            deficitInBase: deficitInBase,
+          ),
+        );
       }
     }
 
@@ -192,4 +200,22 @@ class MissingIngredient {
   final String unit;
 
   MissingIngredient({required this.name, required this.amount, required this.unit});
+}
+
+class MissingIngredientDetail {
+  final String name;
+  final double requiredAmount;
+  final String requiredUnit;
+  final double availableAmount;
+  final String availableUnit;
+  final double deficitInBase; // для внутреннего использования
+
+  MissingIngredientDetail({
+    required this.name,
+    required this.requiredAmount,
+    required this.requiredUnit,
+    required this.availableAmount,
+    required this.availableUnit,
+    required this.deficitInBase,
+  });
 }
