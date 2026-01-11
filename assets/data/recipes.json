@@ -1,69 +1,13 @@
 [
   {
-    "id": "fried_eggs",
-    "title": "Яичница",
-    "image_url": "assets/images/fried_eggs.jpg",
-    "total_time_min": 10,
-    "prep_time_min": 2,
-    "cook_time_min": 8,
-    "servings": 1,
-    "ingredients": ["яйцо", "масло сливочное", "соль"],
-    "detailed_ingredients": [
-      {
-        "name": "яйцо",
-        "amount": 2.0,
-        "unit": "шт",
-        "preparation": "разбить в сковороду"
-      },
-      {
-        "name": "масло сливочное",
-        "amount": 10.0,
-        "unit": "г",
-        "preparation": "для смазывания сковороды"
-      },
-      {
-        "name": "соль",
-        "amount": 2.0,
-        "unit": "г",
-        "preparation": "посолить по вкусу"
-      }
-    ],
-    "equipment": ["сковорода", "лопатка"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Разогрейте сковороду на среднем огне.",
-        "time_min": 1
-      },
-      {
-        "step_number": 2,
-        "description": "Добавьте сливочное масло и дайте растаять.",
-        "time_min": 1
-      },
-      {
-        "step_number": 3,
-        "description": "Аккуратно разбейте яйца на сковороду.",
-        "time_min": 1
-      },
-      {
-        "step_number": 4,
-        "description": "Посолите и жарьте 3–5 минут до желаемой консистенции.",
-        "time_min": 5
-      }
-    ],
-    "category": "завтрак",
-    "difficulty": "легко",
-    "cuisine": "универсальная",
-    "instructions": "1. Разогрейте сковороду.\n2. Добавьте масло.\n3. Разбейте яйца.\n4. Посолите и жарьте 3–5 минут."
-  },
-  {
     "id": "omelette",
     "title": "Омлет",
-    "image_url": "assets/images/omelette.jpg",
+    "image_url": "omelette.jpg",
     "total_time_min": 15,
     "prep_time_min": 5,
     "cook_time_min": 10,
     "servings": 2,
+    "calories": 220,
     "ingredients": ["яйцо", "молоко", "соль", "масло растительное"],
     "detailed_ingredients": [
       {
@@ -120,106 +64,126 @@
     "instructions": "1. Взбейте яйца с молоком и солью.\n2. Разогрейте сковороду с маслом.\n3. Вылейте смесь и готовьте под крышкой 7–10 минут."
   },
   {
-    "id": "buckwheat_porridge",
-    "title": "Гречневая каша",
-    "image_url": "assets/images/buckwheat_porridge.jpg",
-    "total_time_min": 25,
-    "prep_time_min": 5,
-    "cook_time_min": 20,
-    "servings": 2,
-    "ingredients": ["гречка", "вода", "соль", "масло сливочное"],
+    "id": "oatmeal",
+    "title": "Овсянка на молоке",
+    "image_url": "oatmeal.jpg",
+    "total_time_min": 10,
+    "prep_time_min": 2,
+    "cook_time_min": 8,
+    "servings": 1,
+    "calories": 320,
+    "ingredients": ["овсянка", "молоко", "вода", "соль", "сахар", "масло сливочное"],
     "detailed_ingredients": [
       {
-        "name": "гречка",
-        "amount": 200.0,
+        "name": "овсянка",
+        "amount": 50.0,
         "unit": "г",
-        "preparation": "промыть под холодной водой"
+        "preparation": "быстрого приготовления"
+      },
+      {
+        "name": "молоко",
+        "amount": 150.0,
+        "unit": "мл",
+        "preparation": "любой жирности"
       },
       {
         "name": "вода",
-        "amount": 400.0,
+        "amount": 100.0,
         "unit": "мл",
-        "preparation": "вскипятить"
+        "preparation": "для разбавления"
       },
       {
         "name": "соль",
-        "amount": 5.0,
+        "amount": 1.0,
         "unit": "г",
-        "preparation": "добавить по вкусу"
+        "preparation": "щепотка"
+      },
+      {
+        "name": "сахар",
+        "amount": 10.0,
+        "unit": "г",
+        "preparation": "по вкусу"
       },
       {
         "name": "масло сливочное",
-        "amount": 20.0,
+        "amount": 10.0,
         "unit": "г",
-        "preparation": "добавить в готовую кашу"
+        "preparation": "для аромата"
       }
     ],
-    "equipment": ["кастрюля", "ложка"],
+    "equipment": ["кастрюля", "ложка", "мерный стакан"],
     "steps": [
       {
         "step_number": 1,
-        "description": "Промойте гречку под проточной водой.",
-        "time_min": 2
-      },
-      {
-        "step_number": 2,
-        "description": "Вскипятите воду в кастрюле, добавьте соль.",
+        "description": "Налейте в кастрюлю воду и молоко, доведите до слабого кипения на среднем огне.",
         "time_min": 3
       },
       {
+        "step_number": 2,
+        "description": "Добавьте соль и сахар, перемешайте до растворения.",
+        "time_min": 1
+      },
+      {
         "step_number": 3,
-        "description": "Добавьте гречку, уменьшите огонь до минимума.",
+        "description": "Постепенно всыпьте овсяные хлопья, постоянно помешивая, чтобы не образовались комки.",
         "time_min": 1
       },
       {
         "step_number": 4,
-        "description": "Варите под крышкой 15 минут до полного впитывания воды.",
-        "time_min": 15
+        "description": "Варите 4–5 минут на слабом огне, пока каша не загустеет.",
+        "time_min": 5
       },
       {
         "step_number": 5,
-        "description": "Добавьте сливочное масло и дайте настояться 5 минут.",
-        "time_min": 5
+        "description": "Снимите с огня, добавьте сливочное масло, накройте крышкой и дайте настояться 2 минуты.",
+        "time_min": 2
       }
     ],
-    "category": "основное",
+    "category": "завтрак",
     "difficulty": "легко",
-    "cuisine": "русская",
-    "instructions": "1. Промойте гречку.\n2. Залейте водой (1:2).\n3. Добавьте соль, варите 15 минут.\n4. Добавьте масло и дайте настояться."
+    "cuisine": "европейская",
+    "instructions": "1. Смешайте молоко и воду, доведите до кипения.\n2. Добавьте соль, сахар.\n3. Всыпьте овсянку, варите 5 мин.\n4. Добавьте масло, дайте настояться."
   },
   {
-    "id": "sailor_pasta",
-    "title": "Макароны по-флотски",
-    "image_url": "assets/images/sailor_pasta.jpg",
-    "total_time_min": 30,
-    "prep_time_min": 10,
+    "id": "spaghetti_tomato",
+    "title": "Спагетти с томатным соусом",
+    "image_url": "spaghetti_tomato.jpg",
+    "total_time_min": 25,
+    "prep_time_min": 5,
     "cook_time_min": 20,
-    "servings": 3,
-    "ingredients": ["макароны", "фарш мясной", "лук", "масло растительное", "соль", "перец чёрный"],
+    "servings": 2,
+    "calories": 580,
+    "ingredients": ["спагетти", "томатная паста", "чеснок", "лук", "оливковое масло", "соль", "перец чёрный", "базилик", "вода"],
     "detailed_ingredients": [
       {
-        "name": "макароны",
-        "amount": 300.0,
+        "name": "спагетти",
+        "amount": 160.0,
         "unit": "г",
-        "preparation": "отварить в подсоленной воде"
+        "preparation": ""
       },
       {
-        "name": "фарш мясной",
-        "amount": 250.0,
+        "name": "томатная паста",
+        "amount": 60.0,
         "unit": "г",
-        "preparation": "обжарить до готовности"
+        "preparation": "концентрированная"
+      },
+      {
+        "name": "чеснок",
+        "amount": 2.0,
+        "unit": "зубчика",
+        "preparation": "измельчить"
       },
       {
         "name": "лук",
         "amount": 1.0,
         "unit": "шт",
-        "preparation": "нарезать мелко"
+        "preparation": "мелко нарезать"
       },
       {
-        "name": "масло растительное",
-        "amount": 30.0,
+        "name": "оливковое масло",
+        "amount": 20.0,
         "unit": "мл",
-        "preparation": "для жарки"
+        "preparation": "для обжарки"
       },
       {
         "name": "соль",
@@ -231,457 +195,117 @@
         "name": "перец чёрный",
         "amount": 2.0,
         "unit": "г",
-        "preparation": "поперчить"
-      }
-    ],
-    "equipment": ["кастрюля", "сковорода", "дуршлаг", "ложка"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Отварите макароны в подсоленной воде до готовности (8–10 минут).",
-        "time_min": 10
+        "preparation": "молотый"
       },
       {
-        "step_number": 2,
-        "description": "Нарежьте лук мелко и обжарьте на сковороде с маслом 3 минуты.",
-        "time_min": 5
-      },
-      {
-        "step_number": 3,
-        "description": "Добавьте фарш, жарьте 10–15 минут до готовности.",
-        "time_min": 15
-      },
-      {
-        "step_number": 4,
-        "description": "Смешайте макароны с фаршем, посолите, поперчите.",
-        "time_min": 2
-      }
-    ],
-    "category": "основное",
-    "difficulty": "средне",
-    "cuisine": "русская",
-    "instructions": "1. Отварите макароны.\n2. Обжарьте лук и фарш до готовности.\n3. Смешайте с макаронами, посолите, поперчите."
-  },
-  {
-    "id": "olivier_salad",
-    "title": "Салат «Оливье»",
-    "image_url": "assets/images/olivier_salad.jpg",
-    "total_time_min": 20,
-    "prep_time_min": 20,
-    "cook_time_min": 0,
-    "servings": 4,
-    "ingredients": ["картофель", "морковь", "яйцо", "колбаса варёная", "огурцы маринованные", "горошек зелёный", "майонез"],
-    "detailed_ingredients": [
-      {
-        "name": "картофель",
+        "name": "базилик",
         "amount": 3.0,
-        "unit": "шт",
-        "preparation": "отварить и нарезать кубиками"
-      },
-      {
-        "name": "морковь",
-        "amount": 2.0,
-        "unit": "шт",
-        "preparation": "отварить и нарезать кубиками"
-      },
-      {
-        "name": "яйцо",
-        "amount": 3.0,
-        "unit": "шт",
-        "preparation": "отварить и нарезать кубиками"
-      },
-      {
-        "name": "колбаса варёная",
-        "amount": 200.0,
         "unit": "г",
-        "preparation": "нарезать кубиками"
-      },
-      {
-        "name": "огурцы маринованные",
-        "amount": 150.0,
-        "unit": "г",
-        "preparation": "нарезать кубиками"
-      },
-      {
-        "name": "горошек зелёный",
-        "amount": 100.0,
-        "unit": "г",
-        "preparation": "открыть банку"
-      },
-      {
-        "name": "майонез",
-        "amount": 100.0,
-        "unit": "г",
-        "preparation": "заправить салат"
-      }
-    ],
-    "equipment": ["доска для нарезки", "нож", "миска"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Отварите картофель, морковь и яйца до готовности. Остудите.",
-        "time_min": 15
-      },
-      {
-        "step_number": 2,
-        "description": "Нарежьте все ингредиенты кубиками одинакового размера.",
-        "time_min": 5
-      },
-      {
-        "step_number": 3,
-        "description": "Добавьте горошек и заправьте майонезом.",
-        "time_min": 2
-      }
-    ],
-    "category": "салаты",
-    "difficulty": "средне",
-    "cuisine": "русская",
-    "instructions": "1. Нарежьте отварные овощи и колбасу кубиками.\n2. Добавьте маринованные огурцы и зелёный горошек.\n3. Заправьте майонезом."
-  },
-  {
-    "id": "borscht",
-    "title": "Борщ",
-    "image_url": "assets/images/borscht.jpg",
-    "total_time_min": 60,
-    "prep_time_min": 20,
-    "cook_time_min": 40,
-    "servings": 6,
-    "ingredients": ["говядина", "свёкла", "картофель", "морковь", "лук", "капуста", "томатная паста", "соль", "сметана"],
-    "detailed_ingredients": [
-      {
-        "name": "говядина",
-        "amount": 400.0,
-        "unit": "г",
-        "preparation": "сварить бульон"
-      },
-      {
-        "name": "свёкла",
-        "amount": 300.0,
-        "unit": "г",
-        "preparation": "натереть на тёрке"
-      },
-      {
-        "name": "картофель",
-        "amount": 3.0,
-        "unit": "шт",
-        "preparation": "нарезать кубиками"
-      },
-      {
-        "name": "морковь",
-        "amount": 1.0,
-        "unit": "шт",
-        "preparation": "натереть на тёрке"
-      },
-      {
-        "name": "лук",
-        "amount": 1.0,
-        "unit": "шт",
-        "preparation": "нарезать мелко"
-      },
-      {
-        "name": "капуста",
-        "amount": 200.0,
-        "unit": "г",
-        "preparation": "нарезать соломкой"
-      },
-      {
-        "name": "томатная паста",
-        "amount": 2.0,
-        "unit": "ст.л",
-        "preparation": "добавить в суп"
-      },
-      {
-        "name": "соль",
-        "amount": 10.0,
-        "unit": "г",
-        "preparation": "по вкусу"
-      },
-      {
-        "name": "сметана",
-        "amount": 100.0,
-        "unit": "г",
-        "preparation": "для подачи"
-      }
-    ],
-    "equipment": ["кастрюля большая", "сковорода", "терка", "ложка"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Сварите мясной бульон (40 минут).",
-        "time_min": 40
-      },
-      {
-        "step_number": 2,
-        "description": "Обжарьте лук, морковь и свёклу на масле 10 минут.",
-        "time_min": 10
-      },
-      {
-        "step_number": 3,
-        "description": "Добавьте обжаренные овощи и капусту в бульон.",
-        "time_min": 1
-      },
-      {
-        "step_number": 4,
-        "description": "Варите 15 минут на медленном огне.",
-        "time_min": 15
-      },
-      {
-        "step_number": 5,
-        "description": "Подавайте со сметаной.",
-        "time_min": 1
-      }
-    ],
-    "category": "супы",
-    "difficulty": "средне",
-    "cuisine": "универсальная",
-    "instructions": "1. Сварите бульон на свёклу и мясе.\n2. Добавьте овощи.\n3. Варите до готовности.\n4. Подавайте со сметаной."
-  },
-  {
-    "id": "shchi",
-    "title": "Щи",
-    "image_url": "assets/images/shchi.jpg",
-    "total_time_min": 50,
-    "prep_time_min": 15,
-    "cook_time_min": 35,
-    "servings": 4,
-    "ingredients": ["говядина", "капуста квашеная", "картофель", "морковь", "лук", "томатная паста", "соль", "чеснок"],
-    "detailed_ingredients": [
-      {
-        "name": "говядина",
-        "amount": 300.0,
-        "unit": "г",
-        "preparation": "сварить бульон"
-      },
-      {
-        "name": "капуста квашеная",
-        "amount": 300.0,
-        "unit": "г",
-        "preparation": "отжать от рассола"
-      },
-      {
-        "name": "картофель",
-        "amount": 3.0,
-        "unit": "шт",
-        "preparation": "нарезать кубиками"
-      },
-      {
-        "name": "морковь",
-        "amount": 1.0,
-        "unit": "шт",
-        "preparation": "натереть на тёрке"
-      },
-      {
-        "name": "лук",
-        "amount": 1.0,
-        "unit": "шт",
-        "preparation": "нарезать мелко"
-      },
-      {
-        "name": "томатная паста",
-        "amount": 1.0,
-        "unit": "ст.л",
-        "preparation": "добавить в суп"
-      },
-      {
-        "name": "соль",
-        "amount": 8.0,
-        "unit": "г",
-        "preparation": "по вкусу"
-      },
-      {
-        "name": "чеснок",
-        "amount": 2.0,
-        "unit": "зубчика",
-        "preparation": "раздавить для подачи"
-      }
-    ],
-    "equipment": ["кастрюля большая", "сковорода", "терка", "ложка"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Сварите мясной бульон (30 минут).",
-        "time_min": 30
-      },
-      {
-        "step_number": 2,
-        "description": "Обжарьте лук и морковь 5 минут.",
-        "time_min": 5
-      },
-      {
-        "step_number": 3,
-        "description": "Добавьте квашеную капусту и томатную пасту, тушите 10 минут.",
-        "time_min": 10
-      },
-      {
-        "step_number": 4,
-        "description": "Добавьте картофель в бульон, варите 15 минут.",
-        "time_min": 15
-      },
-      {
-        "step_number": 5,
-        "description": "Добавьте тушеные овощи, варите 5 минут.",
-        "time_min": 5
-      }
-    ],
-    "category": "супы",
-    "difficulty": "средне",
-    "cuisine": "русская",
-    "instructions": "1. Сварите бульон.\n2. Добавьте квашеную капусту, картофель, морковь.\n3. Варите 30 минут.\n4. Подавайте с чесноком."
-  },
-  {
-    "id": "pelmeni",
-    "title": "Пельмени",
-    "image_url": "assets/images/pelmeni.jpg",
-    "total_time_min": 25,
-    "prep_time_min": 10,
-    "cook_time_min": 15,
-    "servings": 2,
-    "ingredients": ["пельмени", "вода", "сметана", "масло сливочное"],
-    "detailed_ingredients": [
-      {
-        "name": "пельмени",
-        "amount": 300.0,
-        "unit": "г",
-        "preparation": "замороженные"
+        "preparation": "свежий или сушёный"
       },
       {
         "name": "вода",
-        "amount": 1.0,
-        "unit": "л",
-        "preparation": "для варки"
-      },
-      {
-        "name": "сметана",
-        "amount": 100.0,
-        "unit": "г",
-        "preparation": "для подачи"
-      },
-      {
-        "name": "масло сливочное",
-        "amount": 20.0,
-        "unit": "г",
-        "preparation": "для подачи"
+        "amount": 200.0,
+        "unit": "мл",
+        "preparation": "для соуса"
       }
     ],
-    "equipment": ["кастрюля", "шумовка"],
+    "equipment": ["кастрюля", "сковорода", "дуршлаг", "нож", "доска"],
     "steps": [
       {
         "step_number": 1,
-        "description": "Доведите воду до кипения, подсолите.",
-        "time_min": 2
+        "description": "Поставьте большую кастрюлю с подсоленной водой на огонь. Доведите до кипения.",
+        "time_min": 5
       },
       {
         "step_number": 2,
-        "description": "Добавьте пельмени, перемешайте.",
-        "time_min": 1
+        "description": "На сковороде разогрейте оливковое масло. Добавьте лук и чеснок, обжаривайте 3 минуты до мягкости.",
+        "time_min": 3
       },
       {
         "step_number": 3,
-        "description": "Варите 10 минут после всплытия.",
-        "time_min": 10
+        "description": "Добавьте томатную пасту, перемешайте и жарьте 2 минуты, чтобы убрать кислинку.",
+        "time_min": 2
       },
       {
         "step_number": 4,
-        "description": "Слейте воду, добавьте масло или сметану.",
-        "time_min": 2
+        "description": "Влейте воду, добавьте соль, перец, базилик. Тушите соус 10 минут на слабом огне.",
+        "time_min": 10
+      },
+      {
+        "step_number": 5,
+        "description": "В кипящую воду добавьте спагетти, варите 8–10 минут до состояния al dente.",
+        "time_min": 10
+      },
+      {
+        "step_number": 6,
+        "description": "Слейте воду через дуршлаг, смешайте макароны с соусом, прогрейте 1 минуту.",
+        "time_min": 1
       }
     ],
     "category": "основное",
     "difficulty": "средне",
-    "cuisine": "русская",
-    "instructions": "1. Отварите пельмени в кипящей воде 10 минут.\n2. Слейте воду.\n3. Подавайте со сметаной или маслом."
+    "cuisine": "итальянская",
+    "instructions": "1. Сварите спагетти.\n2. Приготовьте соус: обжарьте лук и чеснок, добавьте пасту, воду, специи.\n3. Смешайте."
   },
   {
-    "id": "pancakes",
-    "title": "Блины",
-    "image_url": "assets/images/pancakes.jpg",
-    "total_time_min": 20,
-    "prep_time_min": 10,
-    "cook_time_min": 10,
-    "servings": 3,
-    "ingredients": ["молоко", "яйцо", "мука", "соль", "масло растительное"],
-    "detailed_ingredients": [
-      {
-        "name": "молоко",
-        "amount": 500.0,
-        "unit": "мл",
-        "preparation": "вскипятить"
-      },
-      {
-        "name": "яйцо",
-        "amount": 2.0,
-        "unit": "шт",
-        "preparation": "взбить"
-      },
-      {
-        "name": "мука",
-        "amount": 250.0,
-        "unit": "г",
-        "preparation": "просеять"
-      },
-      {
-        "name": "соль",
-        "amount": 5.0,
-        "unit": "г",
-        "preparation": "добавить в тесто"
-      },
-      {
-        "name": "масло растительное",
-        "amount": 30.0,
-        "unit": "мл",
-        "preparation": "для жарки"
-      }
-    ],
-    "equipment": ["миска", "вилка", "сковорода", "полотенце"],
-    "steps": [
-      {
-        "step_number": 1,
-        "description": "Смешайте молоко, яйца, соль и муку до однородности.",
-        "time_min": 5
-      },
-      {
-        "step_number": 2,
-        "description": "Дайте тесту настояться 5 минут.",
-        "time_min": 5
-      },
-      {
-        "step_number": 3,
-        "description": "Жарьте блины на раскалённой сковороде по 1–2 минуты с каждой стороны.",
-        "time_min": 10
-      }
-    ],
-    "category": "завтрак",
-    "difficulty": "средне",
-    "cuisine": "русская",
-    "instructions": "1. Смешайте молоко, яйца, муку и соль.\n2. Жарьте на сковороде до золотистого цвета.\n3. Подавайте со сметаной или вареньем."
-  },
-  {
-    "id": "fritters",
-    "title": "Оладьи",
-    "image_url": "assets/images/fritters.jpg",
-    "total_time_min": 25,
+    "id": "greek_salad",
+    "title": "Греческий салат",
+    "image_url": "greek_salad.jpg",
+    "total_time_min": 15,
     "prep_time_min": 15,
-    "cook_time_min": 10,
-    "servings": 3,
-    "ingredients": ["творог", "яйцо", "мука", "соль", "масло растительное"],
+    "cook_time_min": 0,
+    "servings": 2,
+    "calories": 290,
+    "ingredients": ["огурец", "помидор", "сладкий перец", "лук красный", "оливки", "сыр фета", "оливковое масло", "уксус бальзамический", "соль", "перец чёрный", "орегано"],
     "detailed_ingredients": [
       {
-        "name": "творог",
-        "amount": 300.0,
-        "unit": "г",
-        "preparation": "размять вилкой"
-      },
-      {
-        "name": "яйцо",
+        "name": "огурец",
         "amount": 1.0,
         "unit": "шт",
-        "preparation": "взбить"
+        "preparation": "нарезать кубиками"
       },
       {
-        "name": "мука",
+        "name": "помидор",
+        "amount": 2.0,
+        "unit": "шт",
+        "preparation": "нарезать дольками"
+      },
+      {
+        "name": "сладкий перец",
+        "amount": 1.0,
+        "unit": "шт",
+        "preparation": "удалить семена, нарезать"
+      },
+      {
+        "name": "лук красный",
+        "amount": 0.5,
+        "unit": "шт",
+        "preparation": "тонко нарезать полукольцами"
+      },
+      {
+        "name": "оливки",
         "amount": 50.0,
         "unit": "г",
-        "preparation": "добавить для связки"
+        "preparation": "без косточек"
+      },
+      {
+        "name": "сыр фета",
+        "amount": 100.0,
+        "unit": "г",
+        "preparation": "нарезать кубиками"
+      },
+      {
+        "name": "оливковое масло",
+        "amount": 30.0,
+        "unit": "мл",
+        "preparation": "для заправки"
+      },
+      {
+        "name": "уксус бальзамический",
+        "amount": 10.0,
+        "unit": "мл",
+        "preparation": "по желанию"
       },
       {
         "name": "соль",
@@ -690,33 +314,261 @@
         "preparation": "по вкусу"
       },
       {
-        "name": "масло растительное",
-        "amount": 30.0,
-        "unit": "мл",
-        "preparation": "для жарки"
+        "name": "перец чёрный",
+        "amount": 2.0,
+        "unit": "г",
+        "preparation": "свежемолотый"
+      },
+      {
+        "name": "орегано",
+        "amount": 1.0,
+        "unit": "г",
+        "preparation": "сушёный"
       }
     ],
-    "equipment": ["миска", "сковорода"],
+    "equipment": ["большая миска", "нож", "доска"],
     "steps": [
       {
         "step_number": 1,
-        "description": "Размять творог вилкой, добавить яйцо, соль и муку.",
+        "description": "Вымойте все овощи. Нарежьте огурец, помидоры и перец крупными кусочками.",
         "time_min": 5
       },
       {
         "step_number": 2,
-        "description": "Перемешайте до однородной массы.",
+        "description": "Лук нарежьте тонкими полукольцами, замочите на 2 минуты в холодной воде, чтобы убрать горечь.",
         "time_min": 2
       },
       {
         "step_number": 3,
-        "description": "Жарьте оладьи на сковороде по 2–3 минуты с каждой стороны.",
+        "description": "Соедините овощи в большой миске, добавьте оливки.",
+        "time_min": 2
+      },
+      {
+        "step_number": 4,
+        "description": "Сверху выложите кубики сыра фета.",
+        "time_min": 1
+      },
+      {
+        "step_number": 5,
+        "description": "Полейте оливковым маслом, добавьте уксус (по желанию), посыпьте солью, перцем и орегано.",
+        "time_min": 2
+      },
+      {
+        "step_number": 6,
+        "description": "Аккуратно перемешайте и подавайте сразу — салат не должен настаиваться.",
+        "time_min": 3
+      }
+    ],
+    "category": "салаты",
+    "difficulty": "легко",
+    "cuisine": "греческая",
+    "instructions": "1. Нарежьте овощи.\n2. Соедините в миске, добавьте сыр и оливки.\n3. Заправьте маслом, специями."
+  },
+  {
+    "id": "broccoli_soup",
+    "title": "Суп-пюре из брокколи",
+    "image_url": "broccoli_soup.jpg",
+    "total_time_min": 30,
+    "prep_time_min": 10,
+    "cook_time_min": 20,
+    "servings": 2,
+    "calories": 210,
+    "ingredients": ["брокколи", "картофель", "лук", "чеснок", "овощной бульон", "сливки", "оливковое масло", "соль", "перец чёрный", "петрушка"],
+    "detailed_ingredients": [
+      {
+        "name": "брокколи",
+        "amount": 300.0,
+        "unit": "г",
+        "preparation": "разделить на соцветия"
+      },
+      {
+        "name": "картофель",
+        "amount": 150.0,
+        "unit": "г",
+        "preparation": "очистить, нарезать кубиками"
+      },
+      {
+        "name": "лук",
+        "amount": 1.0,
+        "unit": "шт",
+        "preparation": "мелко нарезать"
+      },
+      {
+        "name": "чеснок",
+        "amount": 1.0,
+        "unit": "зубчик",
+        "preparation": "измельчить"
+      },
+      {
+        "name": "овощной бульон",
+        "amount": 500.0,
+        "unit": "мл",
+        "preparation": "готовый или из кубика"
+      },
+      {
+        "name": "сливки",
+        "amount": 50.0,
+        "unit": "мл",
+        "preparation": "10–20% жирности"
+      },
+      {
+        "name": "оливковое масло",
+        "amount": 15.0,
+        "unit": "мл",
+        "preparation": "для обжарки"
+      },
+      {
+        "name": "соль",
+        "amount": 4.0,
+        "unit": "г",
+        "preparation": "по вкусу"
+      },
+      {
+        "name": "перец чёрный",
+        "amount": 2.0,
+        "unit": "г",
+        "preparation": "молотый"
+      },
+      {
+        "name": "петрушка",
+        "amount": 5.0,
+        "unit": "г",
+        "preparation": "для подачи"
+      }
+    ],
+    "equipment": ["кастрюля", "блендер", "нож", "доска", "ложка"],
+    "steps": [
+      {
+        "step_number": 1,
+        "description": "В кастрюле разогрейте оливковое масло. Обжарьте лук и чеснок 3 минуты до прозрачности.",
+        "time_min": 3
+      },
+      {
+        "step_number": 2,
+        "description": "Добавьте картофель, брокколи, залейте бульоном. Доведите до кипения.",
+        "time_min": 2
+      },
+      {
+        "step_number": 3,
+        "description": "Уменьшите огонь, варите 15 минут до мягкости овощей.",
+        "time_min": 15
+      },
+      {
+        "step_number": 4,
+        "description": "Снимите с огня, остудите 5 минут, затем измельчите блендером до гладкости.",
+        "time_min": 5
+      },
+      {
+        "step_number": 5,
+        "description": "Верните суп в кастрюлю, добавьте сливки, соль, перец. Прогрейте 3 минуты (не кипятите).",
+        "time_min": 3
+      },
+      {
+        "step_number": 6,
+        "description": "Подавайте, украсив рубленой петрушкой.",
+        "time_min": 2
+      }
+    ],
+    "category": "супы",
+    "difficulty": "средне",
+    "cuisine": "европейская",
+    "instructions": "1. Обжарьте лук и чеснок.\n2. Добавьте овощи и бульон, варите 15 мин.\n3. Измельчите блендером, добавьте сливки."
+  },
+  {
+    "id": "pancakes",
+    "title": "Блины на молоке",
+    "image_url": "pancakes.jpg",
+    "total_time_min": 30,
+    "prep_time_min": 10,
+    "cook_time_min": 20,
+    "servings": 3,
+    "calories": 450,
+    "ingredients": ["мука", "молоко", "яйцо", "сахар", "соль", "масло растительное", "масло сливочное"],
+    "detailed_ingredients": [
+      {
+        "name": "мука",
+        "amount": 200.0,
+        "unit": "г",
+        "preparation": "пшеничная высшего сорта"
+      },
+      {
+        "name": "молоко",
+        "amount": 400.0,
+        "unit": "мл",
+        "preparation": "комнатной температуры"
+      },
+      {
+        "name": "яйцо",
+        "amount": 2.0,
+        "unit": "шт",
+        "preparation": ""
+      },
+      {
+        "name": "сахар",
+        "amount": 20.0,
+        "unit": "г",
+        "preparation": "по вкусу"
+      },
+      {
+        "name": "соль",
+        "amount": 3.0,
+        "unit": "г",
+        "preparation": "щепотка"
+      },
+      {
+        "name": "масло растительное",
+        "amount": 30.0,
+        "unit": "мл",
+        "preparation": "в тесто + для сковороды"
+      },
+      {
+        "name": "масло сливочное",
+        "amount": 30.0,
+        "unit": "г",
+        "preparation": "для подачи"
+      }
+    ],
+    "equipment": ["миска", "венчик", "сковорода", "черпак", "миксер (опционально)"],
+    "steps": [
+      {
+        "step_number": 1,
+        "description": "В миске взбейте яйца с сахаром и солью до однородности.",
+        "time_min": 2
+      },
+      {
+        "step_number": 2,
+        "description": "Постепенно влейте половину молока, перемешайте.",
+        "time_min": 2
+      },
+      {
+        "step_number": 3,
+        "description": "Просейте муку, постепенно добавляйте её в жидкость, постоянно помешивая, чтобы не было комков.",
+        "time_min": 3
+      },
+      {
+        "step_number": 4,
+        "description": "Добавьте оставшееся молоко, растительное масло. Тесто должно быть как жидкая сметана.",
+        "time_min": 2
+      },
+      {
+        "step_number": 5,
+        "description": "Дайте тесту настояться 10–15 минут — так блины будут эластичнее.",
+        "time_min": 15
+      },
+      {
+        "step_number": 6,
+        "description": "Разогрейте сковороду, слегка смажьте маслом. Наливайте черпаком, выпекайте по 1–1.5 минуты с каждой стороны.",
         "time_min": 10
+      },
+      {
+        "step_number": 7,
+        "description": "Подавайте горячими со сливочным маслом, вареньем или сметаной.",
+        "time_min": 1
       }
     ],
     "category": "завтрак",
-    "difficulty": "легко",
+    "difficulty": "средне",
     "cuisine": "русская",
-    "instructions": "1. Смешайте творог, яйца, муку и соль.\n2. Жарьте на сковороде до готовности.\n3. Подавайте со сметаной или вареньем."
+    "instructions": "1. Смешайте яйца, сахар, соль.\n2. Добавьте молоко, муку, масло.\n3. Дайте настояться.\n4. Жарьте на раскалённой сковороде."
   }
 ]

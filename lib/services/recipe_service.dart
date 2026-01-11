@@ -42,6 +42,10 @@ class RecipeService {
     double minMatchRatio = 0.6,
     String? category,
   }) {
+    // Фильтруем ТОЛЬКО актуальные (не просроченные) продукты
+    final now = DateTime.now();
+    final activeProducts = userProducts.where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now)).toList();
+
     return _recipes.where((recipe) {
       if (category != null && recipe.category != category) return false;
 
@@ -54,14 +58,12 @@ class RecipeService {
       for (final req in recipeIngredients) {
         final requiredType = normalizeIngredient(req.name);
 
-        // Пропускаем "всегда есть"
         if (alwaysAvailableTypes.contains(requiredType)) {
           matched++;
           continue;
         }
 
-        // Ищем продукт с таким же базовым типом
-        final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+        final found = activeProducts.firstWhereOrNull((p) => p.baseType == requiredType);
 
         if (found != null) {
           final requiredInBase = convertToBase(req.amount, req.unit);
@@ -75,11 +77,14 @@ class RecipeService {
 
       return (matched / total) >= minMatchRatio;
     }).toList()
-      ..sort((a, b) => _calculateMatch(b, userProducts).compareTo(_calculateMatch(a, userProducts)));
+      ..sort((a, b) => _calculateMatch(b, activeProducts).compareTo(_calculateMatch(a, activeProducts)));
   }
 
   // Метод для получения недостающих ингредиентов с точным расчётом нехватки
   static List<MissingIngredientDetail> getMissingIngredients(Recipe recipe, List<Product> userProducts) {
+    final now = DateTime.now();
+    final activeProducts = userProducts.where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now)).toList();
+
     final recipeIngredients = recipe.detailedIngredients ?? 
         recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
@@ -89,19 +94,15 @@ class RecipeService {
       final requiredType = normalizeIngredient(req.name);
 
       if (alwaysAvailableTypes.contains(requiredType)) {
-        continue; // всегда есть
+        continue;
       }
 
-      final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+      final found = activeProducts.firstWhereOrNull((p) => p.baseType == requiredType);
 
       final requiredInBase = convertToBase(req.amount, req.unit);
       final availableInBase = found != null ? convertToBase(found.amount, found.unit) : 0.0;
 
       if (availableInBase < requiredInBase) {
-        // Считаем, сколько не хватает в базовых единицах
-        final deficitInBase = requiredInBase - availableInBase;
-
-        // Для отображения — возвращаем требуемое и имеющееся
         missing.add(
           MissingIngredientDetail(
             name: req.name,
@@ -109,7 +110,7 @@ class RecipeService {
             requiredUnit: req.unit,
             availableAmount: found?.amount ?? 0.0,
             availableUnit: found?.unit ?? 'шт',
-            deficitInBase: deficitInBase,
+            deficitInBase: requiredInBase - availableInBase,
           ),
         );
       }
@@ -118,7 +119,7 @@ class RecipeService {
     return missing;
   }
 
-  static double _calculateMatch(Recipe recipe, List<Product> userProducts) {
+  static double _calculateMatch(Recipe recipe, List<Product> activeProducts) {
     final ingredients = recipe.detailedIngredients ?? 
         recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
@@ -130,7 +131,7 @@ class RecipeService {
         continue;
       }
 
-      final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+      final found = activeProducts.firstWhereOrNull((p) => p.baseType == requiredType);
       if (found != null) {
         final reqBase = convertToBase(req.amount, req.unit);
         final availBase = convertToBase(found.amount, found.unit);
@@ -184,10 +185,10 @@ class RecipeService {
 
   static double convertToBase(double amount, String unit) {
     final lower = unit.toLowerCase().trim();
-    if (['г', 'грамм'].any(lower.contains)) return amount;
-    if (['кг', 'килограмм'].any(lower.contains)) return amount * 1000;
-    if (['мл', 'миллилитр'].any(lower.contains)) return amount;
-    if (['л', 'литр'].any(lower.contains)) return amount * 1000;
+    if (lower == 'г' || lower == 'грамм') return amount;
+    if (lower == 'кг' || lower == 'килограмм') return amount * 1000;
+    if (lower == 'мл' || lower == 'миллилитр') return amount;
+    if (lower == 'л' || lower == 'литр') return amount * 1000;
     return amount;
   }
 

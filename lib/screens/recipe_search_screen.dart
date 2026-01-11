@@ -1,12 +1,12 @@
 // lib/screens/recipe_search_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
 import '../models/product.dart';
 import '../models/recipe.dart';
 import '../services/product_service.dart';
 import '../services/recipe_service.dart';
 import 'recipe_detail_screen.dart';
-import 'package:collection/collection.dart';
 
 class RecipeSearchScreen extends StatefulWidget {
   const RecipeSearchScreen({super.key});
@@ -21,6 +21,11 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   double _matchRatio = 0.6;
   String _selectedCategory = 'Все категории';
 
+  // Метод для принудительного обновления
+  void _refreshRecipes() {
+    setState(() {});
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -28,8 +33,13 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   }
 
   List<Recipe> get _filteredAndSortedRecipes {
+    final now = DateTime.now();
+    final activeProducts = ProductService.products
+        .where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now))
+        .toList();
+
     final recipes = RecipeService.findMatchingRecipes(
-      userProducts: ProductService.products,
+      userProducts: activeProducts,
       minMatchRatio: _matchRatio,
       category: _selectedCategory != 'Все категории' ? _selectedCategory : null,
     );
@@ -44,6 +54,11 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
   }
 
   int _calculateMatchPercentage(Recipe recipe) {
+    final now = DateTime.now();
+    final activeProducts = ProductService.products
+        .where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now))
+        .toList();
+
     final recipeIngredients = recipe.detailedIngredients ?? 
         recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
@@ -55,7 +70,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
         continue;
       }
 
-      final found = ProductService.products.firstWhereOrNull(
+      final found = activeProducts.firstWhereOrNull(
         (p) => p.baseType == normalizedReq,
       );
 
@@ -78,6 +93,14 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
       appBar: AppBar(
         title: const Text('Рецепты'),
         backgroundColor: Colors.orange,
+        actions: [
+          // ✅ КНОПКА ОБНОВЛЕНИЯ
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            onPressed: _refreshRecipes,
+            tooltip: 'Обновить список рецептов',
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kToolbarHeight),
           child: Padding(
@@ -156,12 +179,12 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
                     leading: recipe.imageUrl != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              recipe.imageUrl!,
+                            child: Image.asset(
+                              'assets/images/${recipe.imageUrl!}',
                               width: 60,
                               height: 60,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(Icons.error),
+                              errorBuilder: (context, error, stackTrace) => const Icon(Icons.restaurant_menu, size: 48),
                             ),
                           )
                         : const Icon(Icons.restaurant_menu, size: 48),

@@ -18,6 +18,7 @@ class Recipe {
   final String? cuisine;
   final int? totalTimeMin;
   final int? cookTimeMin;
+  final int? calories;
 
   Recipe({
     required this.id,
@@ -35,6 +36,7 @@ class Recipe {
     this.cuisine,
     this.totalTimeMin,
     this.cookTimeMin,
+    this.calories,
   });
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
@@ -73,6 +75,7 @@ class Recipe {
       cuisine: json['cuisine'],
       totalTimeMin: json['total_time_min'],
       cookTimeMin: json['cook_time_min'],
+      calories: json['calories'],
     );
   }
 }

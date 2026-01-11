@@ -46,11 +46,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Картинка
+            // Локальная картинка
             if (recipe.imageUrl != null && recipe.imageUrl!.isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  recipe.imageUrl!,
+                child: Image.asset(
+                  'assets/images/${recipe.imageUrl!}',
                   height: 200,
                   width: double.infinity,
                   fit: BoxFit.cover,
@@ -58,7 +59,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     return Container(
                       height: 200,
                       color: Colors.grey[300],
-                      child: const Center(child: Icon(Icons.error, size: 48)),
+                      child: const Center(child: Icon(Icons.image, size: 48, color: Colors.grey)),
                     );
                   },
                 ),
@@ -77,6 +78,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 if (recipe.totalTimeMin != null)
                   Chip(label: Text('⏳ Всего: ${recipe.totalTimeMin} мин')),
                 Chip(label: Text('🍽️ Порций: ${recipe.servings}')),
+                if (recipe.calories != null) // ← НОВЫЙ ЧИП
+                  Chip(label: Text('🔥 Калории: ${recipe.calories} ккал')),
                 if (recipe.category != null) Chip(label: Text('🏷️ ${recipe.category}')),
                 if (recipe.cuisine != null) Chip(label: Text('🌍 ${recipe.cuisine}')),
                 if (recipe.difficulty != null) Chip(label: Text('💡 ${recipe.difficulty}')),
