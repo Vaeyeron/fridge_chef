@@ -72,9 +72,9 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
           children: [
             // Вкладка 1: Добавить — БЕЗ КНОПКИ ОЧИСТИТЬ
             ProductInputForm(
-              onProductAdded: (product) {
-                ProductService.addProduct(product);
-                setState(() {});
+              onProductAdded: (product) async {
+                await ProductService.addProduct(product);
+                if (mounted) setState(() {});
                 if (_mainTabController.index == 0) {
                   _mainTabController.animateTo(1);
                 }
@@ -144,8 +144,8 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                                     child: const Text('Отмена'),
                                   ),
                                   TextButton(
-                                    onPressed: () {
-                                      ProductService.clearAll(); // ✅ Используем clearAll
+                                    onPressed: () async {
+                                      await ProductService.clearAll();
                                       if (mounted) setState(() {});
                                       Navigator.of(context).pop();
                                     },
@@ -186,7 +186,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
     final filtered = _searchQuery.isEmpty
         ? activeProducts
         : activeProducts.where((p) {
-            final nameMatch = p.name.toLowerCase().contains(_searchQuery);
+            final nameMatch = p.displayName.toLowerCase().contains(_searchQuery);
             final categoryMatch = p.category.toLowerCase().contains(_searchQuery);
             return nameMatch || categoryMatch;
           }).toList();
@@ -208,7 +208,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
       itemCount: sortedCategories.length,
       itemBuilder: (context, index) {
         final category = sortedCategories[index];
-        final products = grouped[category]!..sort((a, b) => a.name.compareTo(b.name));
+        final products = grouped[category]!..sort((a, b) => a.displayName.compareTo(b.displayName));
         return _buildCollapsibleCategory(category, products, now, isExpired: false);
       },
     );
@@ -222,7 +222,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
     final filtered = _searchQuery.isEmpty
         ? expiredProducts
         : expiredProducts.where((p) {
-            final nameMatch = p.name.toLowerCase().contains(_searchQuery);
+            final nameMatch = p.displayName.toLowerCase().contains(_searchQuery);
             final categoryMatch = p.category.toLowerCase().contains(_searchQuery);
             return nameMatch || categoryMatch;
           }).toList();
@@ -239,7 +239,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
       itemCount: sortedCategories.length,
       itemBuilder: (context, index) {
         final category = sortedCategories[index];
-        final products = grouped[category]!..sort((a, b) => a.name.compareTo(b.name));
+        final products = grouped[category]!..sort((a, b) => a.displayName.compareTo(b.displayName));
         return _buildCollapsibleCategory(category, products, now, isExpired: true);
       },
     );
@@ -254,11 +254,11 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
         initiallyExpanded: products.length <= 3,
         children: products.map((product) {
           return ListTile(
-            key: ObjectKey(product), // ✅ Ключ для корректного удаления
+            key: ObjectKey(product),
             leading: isExpired
                 ? const Icon(Icons.warning, color: Colors.red)
                 : const Icon(Icons.kitchen, color: Colors.green),
-            title: Text(product.name),
+            title: Text(product.displayName),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -274,13 +274,13 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Кнопка "-"
                 IconButton(
                   icon: const Icon(Icons.remove, size: 18),
                   onPressed: () {
-                    if (product.amount > 1) {
+                    if (product.amount > 0.1) {
                       final updated = Product(
-                        name: product.name,
+                        baseType: product.baseType,
+                        brand: product.brand,
                         amount: product.amount - 1,
                         unit: product.unit,
                         expiryDate: product.expiryDate,
@@ -295,18 +295,16 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                   },
                   tooltip: 'Уменьшить количество',
                 ),
-                // Текущее количество
                 Text(
                   '${product.amount.toInt()}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
                 ),
-                // Кнопка "+"
                 IconButton(
                   icon: const Icon(Icons.add, size: 18),
                   onPressed: () {
                     final updated = Product(
-                      name: product.name,
+                      baseType: product.baseType,
+                      brand: product.brand,
                       amount: product.amount + 1,
                       unit: product.unit,
                       expiryDate: product.expiryDate,
@@ -320,13 +318,12 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                   },
                   tooltip: 'Увеличить количество',
                 ),
-                // Кнопка удаления
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                   onPressed: () {
                     final index = ProductService.products.indexOf(product);
                     if (index != -1) {
-                      ProductService.removeProductAt(index); // ✅ Удаление по индексу
+                      ProductService.removeProductAt(index);
                       setState(() {});
                     }
                   },

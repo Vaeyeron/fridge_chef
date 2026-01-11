@@ -2,21 +2,23 @@
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:collection/collection.dart';
 import '../models/recipe.dart';
-import '../utils/ingredient_normalizer.dart';
+import '../models/product.dart';
 
 class RecipeService {
   static late List<Recipe> _recipes;
 
-  // ✅ ОБНОВЛЁННЫЙ СПИСОК "ВСЕГДА ЕСТЬ"
-  static final List<String> alwaysAvailableIngredients = [
+  // ✅ "Всегда есть" — только базовые типы
+  static final Set<String> alwaysAvailableTypes = {
     'вода',
     'соль',
     'сахар',
-    'растительное масло', // ← если ты действительно **всегда** его имеешь
+    'растительное масло',
     'уксус',
     'перец чёрный',
-  ];
+    'лавровый лист',
+  };
 
   static List<String> get categories {
     final Set<String> uniqueCategories = {};
@@ -34,50 +36,160 @@ class RecipeService {
     _recipes = jsonList.map((e) => Recipe.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  // ✅ ИСПОЛЬЗУЕМ detailed_ingredients ДЛЯ РАСЧЁТА
+  // ✅ НОВАЯ ЛОГИКА: точное сравнение по базовому типу + количество
   static List<Recipe> findMatchingRecipes({
-    required List<String> userIngredients,
+    required List<Product> userProducts,
     double minMatchRatio = 0.6,
     String? category,
   }) {
-    final normalizedUser = IngredientNormalizer.normalizeList([
-      ...userIngredients,
-      ...alwaysAvailableIngredients,
-    ]).toSet();
-
     return _recipes.where((recipe) {
       if (category != null && recipe.category != category) return false;
 
-      // Берём имена из detailed_ingredients, если есть
-      final recipeIngredientNames = recipe.detailedIngredients != null
-          ? recipe.detailedIngredients!.map((d) => d.name).toList()
-          : recipe.ingredients;
+      final recipeIngredients = recipe.detailedIngredients ?? 
+          recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
-      final recipeNormalized = recipeIngredientNames
-          .map((ing) => IngredientNormalizer.normalize(ing))
-          .toSet();
+      int total = recipeIngredients.length;
+      int matched = 0;
 
-      final matches = recipeNormalized.intersection(normalizedUser).length;
-      final matchRatio = matches / recipeNormalized.length;
+      for (final req in recipeIngredients) {
+        final requiredType = normalizeIngredient(req.name);
 
-      return matchRatio >= minMatchRatio;
+        // Пропускаем "всегда есть"
+        if (alwaysAvailableTypes.contains(requiredType)) {
+          matched++;
+          continue;
+        }
+
+        // Ищем продукт с таким же базовым типом
+        final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+
+        if (found != null) {
+          final requiredInBase = convertToBase(req.amount, req.unit);
+          final availableInBase = convertToBase(found.amount, found.unit);
+
+          if (availableInBase >= requiredInBase) {
+            matched++;
+          }
+        }
+      }
+
+      return (matched / total) >= minMatchRatio;
     }).toList()
-      ..sort((a, b) {
-        final aNames = a.detailedIngredients != null
-            ? a.detailedIngredients!.map((d) => d.name).toList()
-            : a.ingredients;
-        final bNames = b.detailedIngredients != null
-            ? b.detailedIngredients!.map((d) => d.name).toList()
-            : b.ingredients;
+      ..sort((a, b) => _calculateMatch(b, userProducts).compareTo(_calculateMatch(a, userProducts)));
+  }
 
-        final aNorm = aNames.map((ing) => IngredientNormalizer.normalize(ing)).toSet();
-        final bNorm = bNames.map((ing) => IngredientNormalizer.normalize(ing)).toSet();
+  // Метод для получения недостающих ингредиентов (для RecipeDetailScreen)
+  static List<MissingIngredient> getMissingIngredients(Recipe recipe, List<Product> userProducts) {
+    final recipeIngredients = recipe.detailedIngredients ?? 
+        recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
 
-        final aMatches = aNorm.intersection(normalizedUser).length / aNorm.length;
-        final bMatches = bNorm.intersection(normalizedUser).length / bNorm.length;
-        return bMatches.compareTo(aMatches);
-      });
+    final missing = <MissingIngredient>[];
+
+    for (final req in recipeIngredients) {
+      final requiredType = normalizeIngredient(req.name);
+
+      if (alwaysAvailableTypes.contains(requiredType)) {
+        continue; // всегда есть
+      }
+
+      final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+
+      if (found == null) {
+        missing.add(MissingIngredient(name: req.name, amount: req.amount, unit: req.unit));
+      } else {
+        final requiredInBase = convertToBase(req.amount, req.unit);
+        final availableInBase = convertToBase(found.amount, found.unit);
+
+        if (availableInBase < requiredInBase) {
+          // Считаем, сколько не хватает
+          missing.add(MissingIngredient(name: req.name, amount: req.amount, unit: req.unit));
+        }
+      }
+    }
+
+    return missing;
+  }
+
+  static double _calculateMatch(Recipe recipe, List<Product> userProducts) {
+    final ingredients = recipe.detailedIngredients ?? 
+        recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
+
+    int matched = 0;
+    for (final req in ingredients) {
+      final requiredType = normalizeIngredient(req.name);
+      if (alwaysAvailableTypes.contains(requiredType)) {
+        matched++;
+        continue;
+      }
+
+      final found = userProducts.firstWhereOrNull((p) => p.baseType == requiredType);
+      if (found != null) {
+        final reqBase = convertToBase(req.amount, req.unit);
+        final availBase = convertToBase(found.amount, found.unit);
+        if (availBase >= reqBase) {
+          matched++;
+        }
+      }
+    }
+
+    return matched / ingredients.length;
+  }
+
+  // Унифицированная нормализация
+  static String normalizeIngredient(String name) {
+    final lower = name.toLowerCase().trim();
+    if (lower.contains('молок') || lower.contains('молочн')) return 'молоко';
+    if (lower.contains('сливочн масло') || lower.contains('масло сливочн')) return 'сливочное масло';
+    if (lower.contains('растительн масло') || lower.contains('масло растительн')) return 'растительное масло';
+    if (lower.contains('яйц') || lower.contains('яичн')) return 'яйцо';
+    if (lower.contains('творог')) return 'творог';
+    if (lower.contains('сыр')) return 'сыр';
+    if (lower.contains('кефир')) return 'кефир';
+    if (lower.contains('сметан')) return 'сметана';
+    if (lower.contains('ряженк')) return 'ряженка';
+    if (lower.contains('йогурт')) return 'йогурт';
+    if (lower.contains('фарш') && (lower.contains('мяс') || lower.contains('говяж') || lower.contains('свин') || lower.contains('кури'))) return 'фарш мясной';
+    if (lower.contains('куриц') || lower.contains('цыплёнок')) return 'курица';
+    if (lower.contains('говядин')) return 'говядина';
+    if (lower.contains('свинин')) return 'свинина';
+    if (lower.contains('рыб') || lower.contains('сёмга') || lower.contains('форель') || lower.contains('тунец') || lower.contains('горбуша')) return 'рыба';
+    if (lower.contains('картофель') || lower.contains('картошк')) return 'картофель';
+    if (lower.contains('морковь')) return 'морковь';
+    if (lower.contains('лук')) return 'лук';
+    if (lower.contains('чеснок')) return 'чеснок';
+    if (lower.contains('капуст')) return 'капуста';
+    if (lower.contains('помидор') || lower.contains('томат')) return 'помидор';
+    if (lower.contains('огурец')) return 'огурец';
+    if (lower.contains('перец болгарск') || lower.contains('сладкий перец')) return 'перец болгарский';
+    if (lower.contains('рис')) return 'рис';
+    if (lower.contains('гречк')) return 'гречка';
+    if (lower.contains('овсянк')) return 'овсянка';
+    if (lower.contains('мук') || lower.contains('мука')) return 'мука';
+    if (lower.contains('соль')) return 'соль';
+    if (lower.contains('сахар')) return 'сахар';
+    if (lower.contains('вода')) return 'вода';
+    if (lower.contains('уксус')) return 'уксус';
+    if (lower.contains('лавровый лист')) return 'лавровый лист';
+    if (lower.contains('перец')) return 'перец чёрный';
+    return lower;
+  }
+
+  static double convertToBase(double amount, String unit) {
+    final lower = unit.toLowerCase().trim();
+    if (['г', 'грамм'].any(lower.contains)) return amount;
+    if (['кг', 'килограмм'].any(lower.contains)) return amount * 1000;
+    if (['мл', 'миллилитр'].any(lower.contains)) return amount;
+    if (['л', 'литр'].any(lower.contains)) return amount * 1000;
+    return amount;
   }
 
   static List<Recipe> get recipes => List.unmodifiable(_recipes);
+}
+
+class MissingIngredient {
+  final String name;
+  final double amount;
+  final String unit;
+
+  MissingIngredient({required this.name, required this.amount, required this.unit});
 }

@@ -2,11 +2,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import '../models/product.dart';
 import '../models/recipe.dart';
 import '../services/product_service.dart';
 import '../services/recipe_service.dart';
-import '../utils/unit_converter.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
   final Recipe recipe;
@@ -18,33 +16,8 @@ class RecipeDetailScreen extends StatefulWidget {
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
-    // ✅ Получаем доступные ингредиенты по точному имени
-    Set<String> get _availableNames {
-      return ProductService.products.map((p) => p.name).toSet();
-    }
-
-    List<MissingIngredient> _getMissingIngredients() {
-    final myProductNames = ProductService.products.map((p) => p.name).toSet();
-    final alwaysAvailable = RecipeService.alwaysAvailableIngredients.toSet();
-    final missing = <MissingIngredient>[];
-
-    if (widget.recipe.detailedIngredients != null) {
-      for (final d in widget.recipe.detailedIngredients!) {
-        final isAvailable = myProductNames.contains(d.name) || alwaysAvailable.contains(d.name);
-        if (!isAvailable) {
-          missing.add(MissingIngredient(name: d.name, amount: d.amount, unit: d.unit));
-        }
-      }
-    } else {
-      for (final ing in widget.recipe.ingredients) {
-        final isAvailable = myProductNames.contains(ing) || alwaysAvailable.contains(ing);
-        if (!isAvailable) {
-          missing.add(MissingIngredient(name: ing, amount: 1, unit: 'шт'));
-        }
-      }
-    }
-
-    return missing;
+  List<MissingIngredient> _getMissingIngredients() {
+    return RecipeService.getMissingIngredients(widget.recipe, ProductService.products);
   }
 
   @override
@@ -232,17 +205,21 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Widget _buildIngredientsSection(Recipe recipe, List<MissingIngredient> missing) {
-    // ✅ Создаём Set имён недостающих ингредиентов
-    final missingNames = missing.map((m) => m.name).toSet();
+    // Создаём Set имён недостающих ингредиентов — только непустые имена
+    final missingNames = missing.where((m) => m.name != null).map((m) => m.name!).toSet();
 
     return _buildSection('Ингредиенты', children: [
       if (recipe.detailedIngredients != null && recipe.detailedIngredients!.isNotEmpty)
         ...recipe.detailedIngredients!.map((detail) {
-          final isMissing = missingNames.contains(detail.name);
-          final amountStr = detail.amount == detail.amount.toInt()
-              ? detail.amount.toInt().toString()
-              : detail.amount.toStringAsFixed(detail.amount % 1 == 0 ? 0 : 1);
-          final text = '${detail.name} — $amountStr ${detail.unit}';
+          final name = detail.name ?? 'Без названия';
+          final amount = detail.amount ?? 0.0;
+          final unit = detail.unit ?? 'шт';
+
+          final isMissing = missingNames.contains(name);
+          final amountStr = amount == amount.toInt()
+              ? amount.toInt().toString()
+              : amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
+          final text = '$name — $amountStr $unit';
 
           return Chip(
             label: Text(text),
@@ -255,9 +232,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         }).toList()
       else
         ...recipe.ingredients.map((ing) {
-          final isMissing = missingNames.contains(ing);
+          final name = ing ?? 'Без названия';
+          final isMissing = missing.any((m) => m.name == name);
           return Chip(
-            label: Text(ing),
+            label: Text(name),
             backgroundColor: isMissing ? Colors.red[100] : Colors.green[100],
             labelStyle: TextStyle(
               color: isMissing ? Colors.red[900] : Colors.green[900],
@@ -275,9 +253,10 @@ ${widget.recipe.title}
 Ингредиенты:
 ${widget.recipe.detailedIngredients != null
         ? widget.recipe.detailedIngredients!.map((d) {
-            final amountStr = d.amount == d.amount.toInt()
-                ? d.amount.toInt().toString()
-                : d.amount.toStringAsFixed(d.amount % 1 == 0 ? 0 : 1);
+            final amount = d.amount ?? 0.0;
+            final amountStr = amount == amount.toInt()
+                ? amount.toInt().toString()
+                : amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
             return '• ${d.name} — $amountStr ${d.unit}';
           }).join('\n')
         : widget.recipe.ingredients.map((ing) => '• $ing').join('\n')}
@@ -307,13 +286,4 @@ ${widget.recipe.steps != null && widget.recipe.steps!.isNotEmpty
       ],
     );
   }
-}
-
-// Вспомогательные классы
-class MissingIngredient {
-  final String name;
-  final double amount;
-  final String unit;
-
-  MissingIngredient({required this.name, required this.amount, required this.unit});
 }

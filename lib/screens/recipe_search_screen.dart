@@ -1,12 +1,12 @@
 // lib/screens/recipe_search_screen.dart
 
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import '../models/product.dart';
 import '../models/recipe.dart';
-import '../services/recipe_service.dart';
 import '../services/product_service.dart';
-import '../utils/ingredient_normalizer.dart';
+import '../services/recipe_service.dart';
 import 'recipe_detail_screen.dart';
+import 'package:collection/collection.dart';
 
 class RecipeSearchScreen extends StatefulWidget {
   const RecipeSearchScreen({super.key});
@@ -27,18 +27,9 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     super.dispose();
   }
 
-  // ✅ Полный набор: свои + всегда есть
-  List<String> get _userIngredientsWithAlwaysAvailable {
-    final userNormalized = ProductService.products.map((p) => p.normalizedType).toList();
-    return [
-      ...userNormalized,
-      ...RecipeService.alwaysAvailableIngredients,
-    ];
-  }
-
   List<Recipe> get _filteredAndSortedRecipes {
     final recipes = RecipeService.findMatchingRecipes(
-      userIngredients: _userIngredientsWithAlwaysAvailable,
+      userProducts: ProductService.products,
       minMatchRatio: _matchRatio,
       category: _selectedCategory != 'Все категории' ? _selectedCategory : null,
     );
@@ -52,6 +43,33 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     return recipes;
   }
 
+  int _calculateMatchPercentage(Recipe recipe) {
+    final recipeIngredients = recipe.detailedIngredients ?? 
+        recipe.ingredients.map((name) => IngredientDetail(name: name, amount: 1, unit: 'шт', preparation: '')).toList();
+
+    int matched = 0;
+    for (final required in recipeIngredients) {
+      final normalizedReq = RecipeService.normalizeIngredient(required.name);
+      if (RecipeService.alwaysAvailableTypes.contains(normalizedReq)) {
+        matched++;
+        continue;
+      }
+
+      final found = ProductService.products.firstWhereOrNull(
+        (p) => p.baseType == normalizedReq,
+      );
+
+      if (found != null) {
+        final reqBase = RecipeService.convertToBase(required.amount, required.unit);
+        final availBase = RecipeService.convertToBase(found.amount, found.unit);
+        if (availBase >= reqBase) {
+          matched++;
+        }
+      }
+    }
+    return (matched / recipeIngredients.length * 100).round();
+  }
+
   @override
   Widget build(BuildContext context) {
     final categories = ['Все категории', ...RecipeService.categories];
@@ -60,186 +78,114 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
       appBar: AppBar(
         title: const Text('Рецепты'),
         backgroundColor: Colors.orange,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              setState(() {});
-            },
-            tooltip: 'Обновить поиск',
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kToolbarHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: 'Поиск по названию рецепта...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                ),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value.toLowerCase();
+                });
+              },
+            ),
           ),
-        ],
+        ),
       ),
       body: Column(
         children: [
+          // Фильтры
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: _searchController,
-                      decoration: const InputDecoration(
-                        hintText: 'Поиск по названию рецепта...',
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (value) {
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _selectedCategory,
+                    items: categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat))).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
                         setState(() {
-                          _searchQuery = value.toLowerCase();
+                          _selectedCategory = value;
                         });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Минимум совпадений: ${(_matchRatio * 100).toInt()}%'),
-                        Slider(
-                          value: _matchRatio,
-                          min: 0.1,
-                          max: 1.0,
-                          label: '${(_matchRatio * 100).toInt()}%',
-                          onChanged: (value) {
-                            setState(() {
-                              _matchRatio = value;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButton<String>(
-                      value: _selectedCategory,
-                      items: categories.map((category) {
-                        return DropdownMenuItem<String>(
-                          value: category,
-                          child: Text(category),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedCategory = value!;
-                        });
-                      },
-                      isExpanded: true,
-                    ),
-                  ],
+                      }
+                    },
+                    decoration: const InputDecoration(labelText: 'Категория'),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Slider(
+                    value: _matchRatio,
+                    min: 0.1,
+                    max: 1.0,
+                    divisions: 9,
+                    label: '${(_matchRatio * 100).round()}%',
+                    onChanged: (value) {
+                      setState(() {
+                        _matchRatio = value;
+                      });
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
+
+          // Список рецептов
           Expanded(
-            child: _buildRecipeList(),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(8),
+              itemCount: _filteredAndSortedRecipes.length,
+              itemBuilder: (context, index) {
+                final recipe = _filteredAndSortedRecipes[index];
+                final matchPercent = _calculateMatchPercentage(recipe);
+
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(12),
+                    leading: recipe.imageUrl != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              recipe.imageUrl!,
+                              width: 60,
+                              height: 60,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => const Icon(Icons.error),
+                            ),
+                          )
+                        : const Icon(Icons.restaurant_menu, size: 48),
+                    title: Text(recipe.title),
+                    subtitle: Text('Совпадение: $matchPercent%'),
+                    trailing: Icon(
+                      matchPercent >= 100 ? Icons.check_circle : Icons.warning,
+                      color: matchPercent >= 100 ? Colors.green : Colors.orange,
+                    ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RecipeDetailScreen(recipe: recipe),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
     );
-  }
-
-  Widget _buildRecipeList() {
-    final recipes = _filteredAndSortedRecipes;
-    if (recipes.isEmpty) {
-      return const Center(
-        child: Text('Нет подходящих рецептов', style: TextStyle(fontSize: 18, color: Colors.grey)),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(8),
-      itemCount: recipes.length,
-      itemBuilder: (context, index) {
-        final recipe = recipes[index];
-        return _buildRecipeCard(recipe);
-      },
-    );
-  }
-
-  Widget _buildRecipeCard(Recipe recipe) {
-    final availableSet = _userIngredientsWithAlwaysAvailable.toSet();
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        title: Text(recipe.title),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Совпадений: ${_calculateMatchPercentage(recipe)}%'),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: recipe.ingredients.take(3).map((ing) {
-                final normalized = IngredientNormalizer.normalize(ing);
-                final isAvailable = availableSet.contains(normalized);
-                return Chip(
-                  label: Text(ing),
-                  backgroundColor: isAvailable ? Colors.green[100] : Colors.red[100],
-                  labelStyle: TextStyle(
-                    color: isAvailable ? Colors.green[900] : Colors.red[900],
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.share, color: Colors.blue),
-              onPressed: () => _shareRecipe(recipe),
-            ),
-            IconButton(
-              icon: const Icon(Icons.arrow_forward_ios),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
-                );
-              },
-            ),
-          ],
-        ),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => RecipeDetailScreen(recipe: recipe)),
-          );
-        },
-      ),
-    );
-  }
-
-  int _calculateMatchPercentage(Recipe recipe) {
-    final userSet = _userIngredientsWithAlwaysAvailable.toSet();
-    final recipeNames = recipe.detailedIngredients != null
-        ? recipe.detailedIngredients!.map((d) => d.name).toList()
-        : recipe.ingredients;
-    final recipeNormalized = recipeNames
-        .map((ing) => IngredientNormalizer.normalize(ing))
-        .toSet();
-
-    final matches = recipeNormalized.intersection(userSet).length;
-    return (matches / recipeNormalized.length * 100).round();
-  }
-
-  void _shareRecipe(Recipe recipe) {
-    final text = '''
-${recipe.title}
-
-Ингредиенты:
-${recipe.detailedIngredients != null
-        ? recipe.detailedIngredients!.map((d) => '• ${d.name} — ${d.amount} ${d.unit}').join('\n')
-        : recipe.ingredients.map((ing) => '• $ing').join('\n')}
-
-Инструкция:
-${recipe.instructions}
-''';
-    Share.share(text);
   }
 }

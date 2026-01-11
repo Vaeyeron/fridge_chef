@@ -1,18 +1,18 @@
 // lib/main.dart
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'services/recipe_service.dart';
-import 'services/product_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/all_products_screen.dart';
 import 'screens/recipe_search_screen.dart';
-import 'utils/ingredient_normalizer.dart';
+import 'services/product_service.dart';
+import 'services/recipe_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await RecipeService.loadRecipes();
+  // Загружаем продукты и рецепты при старте
   await ProductService.loadProducts();
+  await RecipeService.loadRecipes();
 
   runApp(const MyApp());
 }
@@ -22,78 +22,61 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    print('🔍 Мои продукты:');
-    for (final p in ProductService.products) {
-      final normalized = IngredientNormalizer.normalize(p.name);
-      print('  - ${p.name} → normalized: $normalized');
-    }
-
-    print('✅ Always available:');
-    for (final ing in RecipeService.alwaysAvailableIngredients) {
-      final normalized = IngredientNormalizer.normalize(ing);
-      print('  - $ing → normalized: $normalized');
-    }
     return MaterialApp(
-      title: 'FridgeChef',
+      title: 'Мои продукты',
       theme: ThemeData(
-        primarySwatch: Colors.orange,
-        fontFamily: 'Roboto',
+        primarySwatch: Colors.green,
+        scaffoldBackgroundColor: Colors.white,
+        appBarTheme: const AppBarTheme(color: Colors.green),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            foregroundColor: Colors.white,
+          ),
+        ),
       ),
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('ru')],
-      home: const HomeScreen(),
-      routes: {
-        '/recipes': (context) => const RecipeSearchScreen(),
-        '/products': (context) => const AllProductsScreen(),
-      },
+      home: const MainScreen(),
+      debugShowCheckedModeBanner: false,
     );
   }
 }
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<MainScreen> createState() => _MainScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+class _MainScreenState extends State<MainScreen> {
+  int _currentIndex = 0;
 
-  static final List<Widget> _widgetOptions = <Widget>[
-    const RecipeSearchScreen(),
-    const AllProductsScreen(),
+  final List<Widget> _screens = const [
+    AllProductsScreen(),
+    RecipeSearchScreen(),
   ];
-
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // ✅ УБРАЛИ AppBar — теперь его нет совсем
-      body: _widgetOptions.elementAt(_selectedIndex),
+      body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
+        currentIndex: _currentIndex,
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.restaurant_menu),
+            icon: Icon(Icons.kitchen),
+            label: 'Продукты',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.restaurant),
             label: 'Рецепты',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.inventory),
-            label: 'Ваши продукты',
-          ),
         ],
-        currentIndex: _selectedIndex,
-        selectedItemColor: Colors.orange,
-        onTap: _onItemTapped,
       ),
     );
   }
