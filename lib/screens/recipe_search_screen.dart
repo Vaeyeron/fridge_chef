@@ -91,11 +91,11 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
         .where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now))
         .toList();
 
-    return RecipeService.findMatchingRecipes(
-      userProducts: activeProducts,
-      minMatchRatio: 0.0,
-      category: null,
-    );
+    // Только рецепты, где хватает ВСЕХ ингредиентов
+    return RecipeService.recipes.where((recipe) {
+      final missing = RecipeService.getMissingIngredients(recipe, activeProducts);
+      return missing.isEmpty;
+    }).toList();
   }
 
   bool _canCookRecipe(Recipe recipe) {
