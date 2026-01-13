@@ -2,8 +2,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/product.dart';
-import '../services/product_service.dart';
+import '../services/cloud_product_service.dart';
 import 'product_input_form.dart';
 
 class AllProductsScreen extends StatefulWidget {
@@ -23,7 +24,6 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
   void initState() {
     super.initState();
     _mainTabController = TabController(length: 2, vsync: this);
-    _updateExpiredTabController();
   }
 
   @override
@@ -34,9 +34,9 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
     super.dispose();
   }
 
-  void _updateExpiredTabController() {
+  void _updateExpiredTabController(List<Product> products) {
     final now = DateTime.now();
-    final hasExpired = ProductService.products.any((p) => p.expiryDate != null && p.expiryDate!.isBefore(now));
+    final hasExpired = products.any((p) => p.expiryDate != null && p.expiryDate!.isBefore(now));
     final newLength = hasExpired ? 2 : 1;
 
     if (_expiredTabController == null || _expiredTabController!.length != newLength) {
@@ -45,127 +45,199 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
     }
   }
 
+  // ✅ НОВЫЙ МЕТОД: редактирование количества по нажатию
+  void _showEditAmountDialog(Product product, List<Product> currentProducts) {
+    final TextEditingController controller = TextEditingController(
+      text: product.amount.toString(),
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Изменить: ${product.displayName}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            hintText: 'Новое количество',
+            suffixText: product.unit,
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Отмена'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value != null && value > 0) {
+                // Создаём обновлённый продукт
+                final updated = Product(
+                  baseType: product.baseType,
+                  brand: product.brand,
+                  amount: value,
+                  unit: product.unit,
+                  expiryDate: product.expiryDate,
+                  category: product.category,
+                );
+                
+                // Обновляем список продуктов
+                final updatedProducts = List<Product>.from(currentProducts);
+                final index = updatedProducts.indexWhere((p) => 
+                  p.baseType == product.baseType &&
+                  p.brand == product.brand &&
+                  p.unit == product.unit &&
+                  p.expiryDate == product.expiryDate
+                );
+                if (index != -1) {
+                  updatedProducts[index] = updated;
+                  CloudProductService.updateProducts(updatedProducts);
+                }
+              }
+              Navigator.of(context).pop();
+            },
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    _updateExpiredTabController();
+    return StreamBuilder<List<Product>>(
+      stream: CloudProductService.getProductsStream(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-    final now = DateTime.now();
-    final hasExpired = ProductService.products.any((p) => p.expiryDate != null && p.expiryDate!.isBefore(now));
-    final hasProducts = ProductService.products.isNotEmpty;
+        final products = snapshot.data!;
+        _updateExpiredTabController(products);
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Ваши продукты'),
-          backgroundColor: Colors.green,
-          bottom: TabBar(
-            controller: _mainTabController,
-            tabs: const [
-              Tab(icon: Icon(Icons.add), text: 'Добавить'),
-              Tab(icon: Icon(Icons.list), text: 'Список'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          controller: _mainTabController,
-          children: [
-            // Вкладка 1: Добавить — БЕЗ КНОПКИ ОЧИСТИТЬ
-            ProductInputForm(
-              onProductAdded: (product) async {
-                await ProductService.addProduct(product);
-                if (mounted) setState(() {});
-                if (_mainTabController.index == 0) {
-                  _mainTabController.animateTo(1);
-                }
-              },
+        final now = DateTime.now();
+        final hasExpired = products.any((p) => p.expiryDate != null && p.expiryDate!.isBefore(now));
+        final hasProducts = products.isNotEmpty;
+
+        return DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Ваши продукты'),
+              backgroundColor: Colors.green,
+              bottom: TabBar(
+                controller: _mainTabController,
+                tabs: const [
+                  Tab(icon: Icon(Icons.add), text: 'Добавить'),
+                  Tab(icon: Icon(Icons.list), text: 'Список'),
+                ],
+              ),
             ),
-
-            // Вкладка 2: Список — С КНОПКОЙ ОЧИСТИТЬ
-            Column(
+            body: TabBarView(
+              controller: _mainTabController,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: const InputDecoration(
-                      hintText: 'Поиск по продуктам или категориям...',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                // Вкладка 1: Добавить — БЕЗ КНОПКИ ОЧИСТИТЬ
+                ProductInputForm(
+                  onProductAdded: (product) async {
+                    final currentProducts = await CloudProductService.getProductsStream().first;
+                    final updatedProducts = List<Product>.from(currentProducts)..add(product);
+                    await CloudProductService.updateProducts(updatedProducts);
+                    if (_mainTabController.index == 0) {
+                      _mainTabController.animateTo(1);
+                    }
+                  },
+                ),
+
+                // Вкладка 2: Список — С КНОПКОЙ ОЧИСТИТЬ
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: const InputDecoration(
+                          hintText: 'Поиск по продуктам или категориям...',
+                          prefixIcon: Icon(Icons.search),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(8)),
+                          ),
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            _searchQuery = value.toLowerCase();
+                          });
+                        },
                       ),
                     ),
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value.toLowerCase();
-                      });
-                    },
-                  ),
-                ),
 
-                if (_expiredTabController != null && hasExpired)
-                  TabBar(
-                    controller: _expiredTabController,
-                    tabs: const [
-                      Tab(text: 'Актуальные'),
-                      Tab(text: 'Просроченные'),
-                    ],
-                  ),
+                    if (_expiredTabController != null && hasExpired)
+                      TabBar(
+                        controller: _expiredTabController,
+                        tabs: const [
+                          Tab(text: 'Актуальные'),
+                          Tab(text: 'Просроченные'),
+                        ],
+                      ),
 
-                Expanded(
-                  child: _expiredTabController != null
-                      ? TabBarView(
-                          controller: _expiredTabController!,
-                          children: [
-                            _buildActiveProductsTab(now),
-                            if (hasExpired) _buildExpiredProductsTab(now),
-                          ],
-                        )
-                      : const Center(child: CircularProgressIndicator()),
-                ),
-
-                // Кнопка "Очистить всё" — ТОЛЬКО на экране "Список" и если есть продукты
-                if (hasProducts)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (_) => AlertDialog(
-                                title: const Text('Очистить всё?'),
-                                content: const Text('Удалить все продукты?'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: Navigator.of(context).pop,
-                                    child: const Text('Отмена'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () async {
-                                      await ProductService.clearAll();
-                                      if (mounted) setState(() {});
-                                      Navigator.of(context).pop();
-                                    },
-                                    child: const Text('Удалить всё'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.delete_forever, color: Colors.red),
-                          label: const Text('Очистить всё', style: TextStyle(color: Colors.red)),
-                        ),
-                      ],
+                    Expanded(
+                      child: _expiredTabController != null
+                          ? TabBarView(
+                              controller: _expiredTabController!,
+                              children: [
+                                _buildActiveProductsTab(products, now),
+                                if (hasExpired) _buildExpiredProductsTab(products, now),
+                              ],
+                            )
+                          : const Center(child: CircularProgressIndicator()),
                     ),
-                  ),
+
+                    // Кнопка "Очистить всё" — ТОЛЬКО на экране "Список" и если есть продукты
+                    if (hasProducts)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => AlertDialog(
+                                    title: const Text('Очистить всё?'),
+                                    content: const Text('Удалить все продукты?'),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: Navigator.of(context).pop,
+                                        child: const Text('Отмена'),
+                                      ),
+                                      TextButton(
+                                        onPressed: () async {
+                                          await CloudProductService.updateProducts([]);
+                                          Navigator.of(context).pop();
+                                        },
+                                        child: const Text('Удалить всё'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.delete_forever, color: Colors.red),
+                              label: const Text('Очистить всё', style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -178,8 +250,8 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
     return grouped;
   }
 
-  Widget _buildActiveProductsTab(DateTime now) {
-    final activeProducts = ProductService.products
+  Widget _buildActiveProductsTab(List<Product> allProducts, DateTime now) {
+    final activeProducts = allProducts
         .where((p) => p.expiryDate == null || !p.expiryDate!.isBefore(now))
         .toList();
 
@@ -209,13 +281,13 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
       itemBuilder: (context, index) {
         final category = sortedCategories[index];
         final products = grouped[category]!..sort((a, b) => a.displayName.compareTo(b.displayName));
-        return _buildCollapsibleCategory(category, products, now, isExpired: false);
+        return _buildCollapsibleCategory(category, products, allProducts, now, isExpired: false);
       },
     );
   }
 
-  Widget _buildExpiredProductsTab(DateTime now) {
-    final expiredProducts = ProductService.products
+  Widget _buildExpiredProductsTab(List<Product> allProducts, DateTime now) {
+    final expiredProducts = allProducts
         .where((p) => p.expiryDate != null && p.expiryDate!.isBefore(now))
         .toList();
 
@@ -240,12 +312,12 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
       itemBuilder: (context, index) {
         final category = sortedCategories[index];
         final products = grouped[category]!..sort((a, b) => a.displayName.compareTo(b.displayName));
-        return _buildCollapsibleCategory(category, products, now, isExpired: true);
+        return _buildCollapsibleCategory(category, products, allProducts, now, isExpired: true);
       },
     );
   }
 
-  Widget _buildCollapsibleCategory(String category, List<Product> products, DateTime now, {bool isExpired = false}) {
+  Widget _buildCollapsibleCategory(String category, List<Product> products, List<Product> allProducts, DateTime now, {bool isExpired = false}) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
       child: ExpansionTile(
@@ -262,7 +334,14 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${product.amount.toStringAsFixed(product.amount == product.amount.toInt() ? 0 : 1)} ${product.unit}'),
+                // ✅ РЕДАКТИРУЕМОЕ КОЛИЧЕСТВО — ПОДЧЁРКНУТОЕ
+                GestureDetector(
+                  onTap: () => _showEditAmountDialog(product, allProducts),
+                  child: Text(
+                    '${product.amount.toStringAsFixed(product.amount == product.amount.toInt() ? 0 : 1)} ${product.unit}',
+                    style: const TextStyle(decoration: TextDecoration.underline, color: Colors.blue),
+                  ),
+                ),
                 if (isExpired)
                   Text('Просрочено: ${DateFormat('dd.MM.yyyy').format(product.expiryDate!)}')
                 else if (product.expiryDate != null)
@@ -286,10 +365,16 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                         expiryDate: product.expiryDate,
                         category: product.category,
                       );
-                      final index = ProductService.products.indexOf(product);
+                      final updatedProducts = List<Product>.from(allProducts);
+                      final index = updatedProducts.indexWhere((p) => 
+                        p.baseType == product.baseType &&
+                        p.brand == product.brand &&
+                        p.unit == product.unit &&
+                        p.expiryDate == product.expiryDate
+                      );
                       if (index != -1) {
-                        ProductService.updateProductAt(index, updated);
-                        setState(() {});
+                        updatedProducts[index] = updated;
+                        CloudProductService.updateProducts(updatedProducts);
                       }
                     }
                   },
@@ -310,10 +395,16 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                       expiryDate: product.expiryDate,
                       category: product.category,
                     );
-                    final index = ProductService.products.indexOf(product);
+                    final updatedProducts = List<Product>.from(allProducts);
+                    final index = updatedProducts.indexWhere((p) => 
+                      p.baseType == product.baseType &&
+                      p.brand == product.brand &&
+                      p.unit == product.unit &&
+                      p.expiryDate == product.expiryDate
+                    );
                     if (index != -1) {
-                      ProductService.updateProductAt(index, updated);
-                      setState(() {});
+                      updatedProducts[index] = updated;
+                      CloudProductService.updateProducts(updatedProducts);
                     }
                   },
                   tooltip: 'Увеличить количество',
@@ -321,11 +412,13 @@ class _AllProductsScreenState extends State<AllProductsScreen> with TickerProvid
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                   onPressed: () {
-                    final index = ProductService.products.indexOf(product);
-                    if (index != -1) {
-                      ProductService.removeProductAt(index);
-                      setState(() {});
-                    }
+                    final updatedProducts = allProducts.where((p) => 
+                      !(p.baseType == product.baseType &&
+                        p.brand == product.brand &&
+                        p.unit == product.unit &&
+                        p.expiryDate == product.expiryDate)
+                    ).toList();
+                    CloudProductService.updateProducts(updatedProducts);
                   },
                   tooltip: 'Удалить',
                 ),

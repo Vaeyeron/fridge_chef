@@ -1,18 +1,21 @@
 // lib/main.dart
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'screens/all_products_screen.dart';
 import 'screens/recipe_search_screen.dart';
-import 'services/product_service.dart';
-import 'services/recipe_service.dart';
+import 'screens/auth_screen.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  await ProductService.loadProducts();
-  await RecipeService.loadRecipes();
-
+  
+  // Инициализация Firebase с веб-конфигурацией
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.web,
+  );
+  
   runApp(const MyApp());
 }
 
@@ -22,11 +25,11 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Мои продукты',
+      title: 'FridgeChef',
       theme: ThemeData(
         primarySwatch: Colors.green,
         scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(color: Colors.green),
+        appBarTheme: const AppBarTheme(color: Colors.orange),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.orange,
@@ -34,8 +37,35 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const MainScreen(),
+      home: const MainWrapper(),
       debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class MainWrapper extends StatelessWidget {
+  const MainWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        // Показываем индикатор загрузки во время ожидания
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        // Если пользователь авторизован — показываем главный экран
+        if (snapshot.hasData && snapshot.data != null) {
+          return const MainScreen();
+        }
+
+        // Иначе — экран входа/регистрации
+        return const AuthScreen();
+      },
     );
   }
 }
@@ -51,8 +81,8 @@ class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _screens = const [
-    RecipeSearchScreen(),   // ← первая вкладка
-    AllProductsScreen(),    // ← вторая вкладка
+    RecipeSearchScreen(),   // ← первая вкладка: Рецепты
+    AllProductsScreen(),    // ← вторая вкладка: Продукты
   ];
 
   @override
@@ -76,6 +106,8 @@ class _MainScreenState extends State<MainScreen> {
             label: 'Продукты',
           ),
         ],
+        selectedItemColor: Colors.orange,
+        unselectedItemColor: Colors.grey,
       ),
     );
   }
