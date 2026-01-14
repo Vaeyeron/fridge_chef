@@ -11,11 +11,7 @@ import 'firebase_options.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Инициализация Firebase с веб-конфигурацией
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.web,
-  );
-  
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.web);
   runApp(const MyApp());
 }
 
@@ -51,21 +47,71 @@ class MainWrapper extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        // Показываем индикатор загрузки во время ожидания
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
 
-        // Если пользователь авторизован — показываем главный экран
         if (snapshot.hasData && snapshot.data != null) {
-          return const MainScreen();
+          return MainScreen(); // ← Без const!
         }
 
-        // Иначе — экран входа/регистрации
         return const AuthScreen();
       },
+    );
+  }
+}
+
+// ✅ ВСТРОЕННЫЙ ЭКРАН НАСТРОЕК
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  Future<void> _signOut(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Настройки'),
+        backgroundColor: Colors.orange,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Аккаунт',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Email: ${user?.email ?? 'Неизвестно'}',
+              style: const TextStyle(fontSize: 16),
+            ),
+            const SizedBox(height: 32),
+            const Text(
+              'Действия',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => _signOut(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                minimumSize: const Size(double.infinity, 50),
+              ),
+              child: const Text(
+                'Выйти из аккаунта',
+                style: TextStyle(fontSize: 16, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -80,10 +126,17 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    RecipeSearchScreen(),   // ← первая вкладка: Рецепты
-    AllProductsScreen(),    // ← вторая вкладка: Продукты
-  ];
+  late final List<Widget> _screens;
+
+  @override
+  void initState() {
+    super.initState();
+    _screens = [
+      RecipeSearchScreen(),
+      AllProductsScreen(),
+      const SettingsScreen(), // ← Теперь работает!
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,14 +150,9 @@ class _MainScreenState extends State<MainScreen> {
           });
         },
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.restaurant),
-            label: 'Рецепты',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.kitchen),
-            label: 'Продукты',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.restaurant), label: 'Рецепты'),
+          BottomNavigationBarItem(icon: Icon(Icons.kitchen), label: 'Продукты'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Настройки'),
         ],
         selectedItemColor: Colors.orange,
         unselectedItemColor: Colors.grey,
