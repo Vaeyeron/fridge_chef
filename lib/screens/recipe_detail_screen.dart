@@ -31,6 +31,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       appBar: AppBar(
         title: Text(_getString(widget.document.data() as Map<String, dynamic>, 'title') ?? 'Рецепт'),
         backgroundColor: Colors.orange,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.share, color: Colors.white),
@@ -47,7 +48,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             .snapshots(),
         builder: (context, productsSnapshot) {
           if (productsSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator(color: Colors.orange));
           }
 
           final userProducts = <String, ProductItem>{};
@@ -176,8 +177,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: Colors.red[50],
+                      color: Colors.red.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red, width: 1),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,6 +292,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
+                elevation: 3,
               ),
               child: canCook
                   ? const Text('Готовлю!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))

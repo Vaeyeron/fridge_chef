@@ -4,98 +4,109 @@ import 'package:firebase_auth/firebase_auth.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  Future<void> _signOut(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final user = FirebaseAuth.instance.currentUser;
+    
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Настройки'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Text(
-            'Настройки',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
+          // Профиль пользователя
+          if (user != null)
+            Card(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Colors.green,
+                  child: Icon(Icons.person, color: Colors.white),
+                ),
+                title: Text(user.email ?? 'Пользователь'),
+                subtitle: const Text('Аккаунт'),
+              ),
+            ),
+
+          // Основные настройки
+          _buildSettingsSection('Общие', [
+            _buildSettingItem(
+              Icons.notifications,
+              'Уведомления',
+              'Включить/выключить уведомления',
+              () {},
+            ),
+            // УДАЛЕНА КНОПКА ЯЗЫКА
+          ]),
+
+          const SizedBox(height: 16),
+
+          // Аккаунт
+          _buildSettingsSection('Аккаунт', [
+            _buildSettingItem(
+              Icons.logout,
+              'Выйти из аккаунта',
+              'Завершить текущую сессию',
+              () => _signOut(context),
+            ),
+          ]),
+
           const SizedBox(height: 32),
-          _SettingsSection(
-            title: 'Аккаунт',
-            children: [
-              _SettingsItem(
-                icon: Icons.person,
-                title: 'Профиль',
-                subtitle: FirebaseAuth.instance.currentUser?.email,
+
+          // Информация о приложении
+          Center(
+            child: Text(
+              'FridgeChef v4.05',
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 12,
               ),
-              _SettingsItem(
-                icon: Icons.exit_to_app,
-                title: 'Выйти из аккаунта',
-                subtitle: 'Завершить сеанс',
-                onTap: () async {
-                  await FirebaseAuth.instance.signOut();
-                },
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
-}
 
-class _SettingsSection extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-
-  const _SettingsSection({required this.title, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildSettingsSection(String title, List<Widget> items) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey,
+        Padding(
+          padding: const EdgeInsets.only(left: 16, bottom: 8, top: 16),
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
           ),
         ),
-        const SizedBox(height: 16),
-        ...children,
-        const SizedBox(height: 24),
+        ...items,
       ],
     );
   }
-}
 
-class _SettingsItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback? onTap;
-
-  const _SettingsItem({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF4CAF50).withOpacity(0.1),
-          shape: BoxShape.circle,
+  Widget _buildSettingItem(IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: Colors.green.withOpacity(0.1),
+          child: Icon(icon, color: Colors.green),
         ),
-        child: Icon(icon, color: const Color(0xFF4CAF50)),
-      ),
-      title: Text(title),
-      subtitle: subtitle != null ? Text(subtitle!) : null,
-      onTap: onTap,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        onTap: onTap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

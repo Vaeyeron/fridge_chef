@@ -33,9 +33,9 @@ class _ProductInputFormState extends State<ProductInputForm> {
   void _selectExpiryDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(), // Начальная дата — сегодня
-      firstDate: DateTime.now(),  // ← Минимальная дата — сегодня
-      lastDate: DateTime(2030),   // Максимальная дата
+      initialDate: DateTime.now(),
+      firstDate: DateTime.now(), // ← Минимальная дата — сегодня
+      lastDate: DateTime(2030),
     );
     if (picked != null && picked != _expiryDate) {
       setState(() {
@@ -66,6 +66,7 @@ class _ProductInputFormState extends State<ProductInputForm> {
       appBar: AppBar(
         title: const Text('Добавить продукт'),
         backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -76,10 +77,18 @@ class _ProductInputFormState extends State<ProductInputForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextFormField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Название продукта *',
                     hintText: 'Например: молоко Домик в деревне',
-                    border: OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.label, color: Colors.green),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade400),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade600, width: 2),
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -93,10 +102,18 @@ class _ProductInputFormState extends State<ProductInputForm> {
                 const SizedBox(height: 16),
 
                 TextFormField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Количество *',
                     hintText: '1.5, 500, 2 и т.д.',
-                    border: OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.exposure, color: Colors.green),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade400),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade600, width: 2),
+                    ),
                   ),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   validator: (value) {
@@ -131,20 +148,33 @@ class _ProductInputFormState extends State<ProductInputForm> {
                     }
                     return null;
                   },
-                  decoration: const InputDecoration(labelText: 'Единица измерения *'),
+                  decoration: InputDecoration(
+                    labelText: 'Единица измерения *',
+                    prefixIcon: const Icon(Icons.scale, color: Colors.green),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade400),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.green.shade600, width: 2),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
 
                 ListTile(
+                  leading: const Icon(Icons.calendar_today, color: Colors.green),
                   title: const Text('Срок годности'),
                   subtitle: _expiryDate == null
                       ? const Text('Не указан')
                       : Text('До ${DateFormat('dd.MM.yyyy').format(_expiryDate!)}'),
                   trailing: IconButton(
-                    icon: const Icon(Icons.calendar_today),
+                    icon: const Icon(Icons.edit, color: Colors.green),
                     onPressed: () => _selectExpiryDate(context),
                   ),
                   onTap: () => _selectExpiryDate(context),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
 
                 const SizedBox(height: 24),
@@ -186,6 +216,10 @@ class _ProductInputFormState extends State<ProductInputForm> {
                       backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 2,
                     ),
                   ),
                 ),

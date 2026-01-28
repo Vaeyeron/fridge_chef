@@ -12,15 +12,13 @@ class MainWrapper extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator(color: Colors.green)),
+          );
         }
-
+        
         final user = snapshot.data;
-        if (user == null) {
-          return const AuthScreen(); // ← Только экран входа
-        }
-
-        return const MainScreen(); // ← Главный экран со всеми вкладками
+        return user == null ? const AuthScreen() : const MainScreen();
       },
     );
   }

@@ -13,11 +13,10 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  // Убрали RecipeSearchScreen, осталось 3 вкладки
   final List<Widget> _screens = [
-    const AllRecipesScreen(),     // ← Единственная вкладка рецептов с поиском
-    const AllProductsScreen(),    // ← Продукты
-    const SettingsScreen(),       // ← Настройки
+    const AllRecipesScreen(),
+    const AllProductsScreen(),
+    const SettingsScreen(),
   ];
 
   @override
@@ -28,10 +27,22 @@ class _MainScreenState extends State<MainScreen> {
         currentIndex: _currentIndex,
         onTap: (i) => setState(() => _currentIndex = i),
         type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
+        selectedItemColor: Colors.green,
+        unselectedItemColor: Colors.grey,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.restaurant), label: 'Рецепты'),
-          BottomNavigationBarItem(icon: Icon(Icons.kitchen), label: 'Продукты'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Настройки'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.restaurant),
+            label: 'Рецепты',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.kitchen),
+            label: 'Продукты',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Настройки',
+          ),
         ],
       ),
     );
