@@ -13,7 +13,6 @@ class RecipeDetailScreen extends StatefulWidget {
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
-  // Список "всегда доступных" ингредиентов
   static const Set<String> _alwaysAvailableIngredients = {
     'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
     'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
@@ -51,21 +50,25 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // Парсим продукты пользователя
           final userProducts = <String, ProductItem>{};
           if (productsSnapshot.hasData) {
             for (final doc in productsSnapshot.data!.docs) {
               final data = doc.data() as Map<String, dynamic>;
-              final name = _getString(data, 'name') ?? '';
+              final fullName = _getString(data, 'full_name') ?? '';
+              final baseName = _getString(data, 'base_name') ?? fullName;
               final amount = (_getDouble(data, 'amount') ?? 0.0);
               final unit = _getString(data, 'unit') ?? 'шт';
-              if (name.isNotEmpty) {
-                userProducts[name] = ProductItem(name: name, amount: amount, unit: unit);
+              if (baseName.isNotEmpty) {
+                userProducts[baseName] = ProductItem(
+                  fullName: fullName,
+                  baseName: baseName,
+                  amount: amount,
+                  unit: unit,
+                );
               }
             }
           }
 
-          // Парсим рецепт
           final recipeData = widget.document.data() as Map<String, dynamic>;
           final title = _getString(recipeData, 'title') ?? 'Без названия';
           final instructions = _getString(recipeData, 'instructions') ?? '';
@@ -79,17 +82,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           final difficulty = _getString(recipeData, 'difficulty');
           final imageUrl = _getString(recipeData, 'image_url');
           
-          // Ингредиенты рецепта — БЕРЕМ ИЗ detailed_ingredients!
           final recipeIngredients = _parseDetailedIngredients(recipeData['detailed_ingredients']);
           
-          // Проверяем каждый ингредиент
           final ingredientStatuses = <IngredientStatus>[];
           bool hasMissing = false;
           
           for (final ing in recipeIngredients) {
             final normalizedName = ing.name.toLowerCase().trim();
             
-            // Проверяем "всегда доступные"
             if (_alwaysAvailableIngredients.contains(normalizedName)) {
               ingredientStatuses.add(IngredientStatus(
                 name: ing.name,
@@ -101,7 +101,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               continue;
             }
             
-            // Проверяем наличие у пользователя
             final userProduct = userProducts[ing.name];
             final availableInBase = userProduct != null 
                 ? _convertToBaseUnit(userProduct.amount, userProduct.unit)
@@ -136,7 +135,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Картинка
                 if (imageUrl != null && imageUrl.isNotEmpty)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
@@ -157,7 +155,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 if (imageUrl != null && imageUrl.isNotEmpty)
                   const SizedBox(height: 16),
 
-                // Основная информация
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -174,7 +171,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Блок "Недостаточно ингредиентов"
                 if (hasMissing)
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -198,7 +194,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     ),
                   ),
 
-                // Ингредиенты с цветовой индикацией
                 if (recipeIngredients.isNotEmpty)
                   _buildSection('Ингредиенты', children: [
                     Wrap(
@@ -223,7 +218,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     const Text('Ингредиенты не указаны'),
                   ]),
 
-                // Инструкция
                 _buildSection('Инструкция', children: [
                   Text(
                     instructions,
@@ -252,11 +246,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             if (snapshot.hasData) {
               for (final doc in snapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
-                final name = _getString(data, 'name') ?? '';
+                final fullName = _getString(data, 'full_name') ?? '';
+                final baseName = _getString(data, 'base_name') ?? fullName;
                 final amount = (_getDouble(data, 'amount') ?? 0.0);
                 final unit = _getString(data, 'unit') ?? 'шт';
-                if (name.isNotEmpty) {
-                  userProducts[name] = ProductItem(name: name, amount: amount, unit: unit);
+                if (baseName.isNotEmpty) {
+                  userProducts[baseName] = ProductItem(
+                    fullName: fullName,
+                    baseName: baseName,
+                    amount: amount,
+                    unit: unit,
+                  );
                 }
               }
             }
@@ -415,7 +415,6 @@ $instructions
   }
 }
 
-// Модели данных
 class RecipeIngredient {
   final String name;
   final double amount;
@@ -425,11 +424,17 @@ class RecipeIngredient {
 }
 
 class ProductItem {
-  final String name;
+  final String fullName;
+  final String baseName;
   final double amount;
   final String unit;
 
-  ProductItem({required this.name, required this.amount, required this.unit});
+  ProductItem({
+    required this.fullName,
+    required this.baseName,
+    required this.amount,
+    required this.unit,
+  });
 }
 
 class IngredientStatus {

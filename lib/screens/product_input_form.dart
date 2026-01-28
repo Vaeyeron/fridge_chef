@@ -19,6 +19,17 @@ class _ProductInputFormState extends State<ProductInputForm> {
 
   static const List<String> _units = ['шт', 'г', 'кг', 'мл', 'л'];
 
+  // Базовые ингредиенты для распознавания
+  static const List<String> _baseIngredients = [
+    'молоко', 'вода', 'соль', 'сахар', 'масло растительное', 'яйцо',
+    'мука', 'сыр', 'мясо', 'овощи', 'фрукты', 'рис', 'макароны',
+    'хлеб', 'чеснок', 'лук', 'томатная паста', 'оливковое масло',
+    'уксус', 'перец чёрный', 'базилик', 'орегано', 'петрушка',
+    'картофель', 'морковь', 'капуста', 'огурец', 'помидор',
+    'сладкий перец', 'оливки', 'сыр фета', 'брокколи', 'овсянка',
+    'спагетти', 'масло сливочное'
+  ];
+
   void _selectExpiryDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -33,12 +44,28 @@ class _ProductInputFormState extends State<ProductInputForm> {
     }
   }
 
+  // Извлекает базовое имя из полного названия
+  String _extractBaseName(String fullName) {
+    final lowerFullName = fullName.toLowerCase().trim();
+    
+    for (final base in _baseIngredients) {
+      if (lowerFullName == base || 
+          lowerFullName.startsWith('$base ') || 
+          lowerFullName.endsWith(' $base') ||
+          lowerFullName.contains(' $base ')) {
+        return base;
+      }
+    }
+    
+    return fullName; // если не найдено — возвращаем оригинал
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Добавить продукт'),
-        backgroundColor: Colors.green, // ← ЗЕЛЁНАЯ ТЕМА
+        backgroundColor: Colors.green,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -129,9 +156,11 @@ class _ProductInputFormState extends State<ProductInputForm> {
                         _formKey.currentState!.save();
 
                         final amount = double.parse(_amountText);
+                        final baseName = _extractBaseName(_fullName);
 
                         final productData = {
-                          'name': _fullName,
+                          'full_name': _fullName,
+                          'base_name': baseName,
                           'amount': amount,
                           'unit': _unit,
                           if (_expiryDate != null) 'expiry_date': Timestamp.fromDate(_expiryDate!),
@@ -147,14 +176,14 @@ class _ProductInputFormState extends State<ProductInputForm> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Продукт добавлен!')),
                           );
-                          Navigator.pop(context); // Возврат к списку
+                          Navigator.pop(context);
                         }
                       }
                     },
                     icon: const Icon(Icons.add, color: Colors.white),
                     label: const Text('Добавить продукт', style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green, // ← ЗЕЛЁНАЯ КНОПКА
+                      backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     ),

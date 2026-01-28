@@ -14,7 +14,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2, // ← Количество табов
+      length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Мои продукты'),
@@ -35,8 +35,8 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         ),
         body: TabBarView(
           children: [
-            _buildAllProductsTab(),     // ← Все продукты
-            _buildExpiredProductsTab(),  // ← Просроченные
+            _buildAllProductsTab(),
+            _buildExpiredProductsTab(),
           ],
         ),
       ),
@@ -114,14 +114,16 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
   List<ProductItem> _parseProducts(List<QueryDocumentSnapshot> docs) {
     return docs.map((doc) {
       final data = doc.data() as Map<String, dynamic>;
-      final name = data['name'] as String? ?? 'Без названия';
+      final fullName = data['full_name'] as String? ?? 'Без названия';
+      final baseName = data['base_name'] as String? ?? fullName;
       final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
       final unit = data['unit'] as String? ?? 'шт';
       final expiryDate = (data['expiry_date'] as Timestamp?)?.toDate();
       
       return ProductItem(
         id: doc.id,
-        name: name,
+        fullName: fullName,
+        baseName: baseName,
         amount: amount,
         unit: unit,
         expiryDate: expiryDate,
@@ -141,7 +143,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
           color: isExpired ? Colors.red[50] : null,
           child: ListTile(
             title: Text(
-              product.name,
+              product.fullName,
               style: TextStyle(
                 fontWeight: FontWeight.w500,
                 color: isExpired ? Colors.red : null,
@@ -204,17 +206,18 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
   }
 }
 
-// Модель продукта для удобства
 class ProductItem {
   final String id;
-  final String name;
+  final String fullName;
+  final String baseName;
   final double amount;
   final String unit;
   final DateTime? expiryDate;
 
   ProductItem({
     required this.id,
-    required this.name,
+    required this.fullName,
+    required this.baseName,
     required this.amount,
     required this.unit,
     this.expiryDate,

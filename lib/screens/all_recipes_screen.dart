@@ -246,15 +246,15 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   Widget _buildAvailableRecipesTab(String userId) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('recipes').snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+      builder: (context, recipesSnapshot) {
+        if (recipesSnapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
         
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        if (!recipesSnapshot.hasData || recipesSnapshot.data!.docs.isEmpty) {
           return const Center(child: Text('Нет рецептов'));
         }
-        
+
         // Загружаем продукты пользователя
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
@@ -266,28 +266,46 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
             if (productsSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            
-            Set<String> userProducts = {};
+
+            // Парсим продукты пользователя (по base_name)
+            final userProducts = <String>{};
             if (productsSnapshot.hasData) {
-              userProducts = productsSnapshot.data!.docs.map((doc) {
+              for (final doc in productsSnapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
-                return _getString(data, 'name') ?? '';
-              }).toSet();
+                final baseName = _getString(data, 'base_name') ?? _getString(data, 'name') ?? '';
+                if (baseName.isNotEmpty) {
+                  userProducts.add(baseName);
+                }
+              }
             }
-            
+
             // Фильтруем рецепты
-            final recipes = snapshot.data!.docs;
             final availableRecipes = <QueryDocumentSnapshot>[];
-            
-            for (final recipeDoc in recipes) {
+            final allRecipes = recipesSnapshot.data!.docs;
+
+            for (final recipeDoc in allRecipes) {
               final recipeData = recipeDoc.data() as Map<String, dynamic>;
-              final ingredients = _parseIngredients(recipeData['ingredients']);
+              final detailedIngredients = recipeData['detailed_ingredients'];
               
               bool hasAllIngredients = true;
-              for (final ingredient in ingredients) {
-                if (!userProducts.contains(ingredient)) {
-                  hasAllIngredients = false;
-                  break;
+              
+              if (detailedIngredients is List) {
+                for (var item in detailedIngredients) {
+                  if (item is Map<String, dynamic>) {
+                    final ingredientName = _getString(item, 'name') ?? '';
+                    if (ingredientName.isEmpty) continue;
+                    
+                    // Проверяем "всегда доступные"
+                    if (_isAlwaysAvailable(ingredientName)) {
+                      continue;
+                    }
+                    
+                    // Проверяем наличие у пользователя
+                    if (!userProducts.contains(ingredientName)) {
+                      hasAllIngredients = false;
+                      break;
+                    }
+                  }
                 }
               }
               
@@ -308,6 +326,19 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
       },
     );
   }
+
+  // Метод для проверки "всегда доступных" ингредиентов
+  bool _isAlwaysAvailable(String ingredientName) {
+    final normalized = ingredientName.toLowerCase().trim();
+    return _alwaysAvailableIngredients.contains(normalized);
+  }
+
+  // Список "всегда доступных" ингредиентов (добавьте в начало класса)
+  static const Set<String> _alwaysAvailableIngredients = {
+    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
+    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
+    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
+  };
 
   Widget _buildAllRecipesTab() {
     return StreamBuilder<QuerySnapshot>(
