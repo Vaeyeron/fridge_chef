@@ -13,6 +13,13 @@ class RecipeDetailScreen extends StatefulWidget {
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
+  // Список "всегда доступных" ингредиентов
+  static const Set<String> _alwaysAvailableIngredients = {
+    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
+    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
+    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
+  };
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -45,13 +52,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           }
 
           // Парсим продукты пользователя
-          final userProducts = <String, double>{};
+          final userProducts = <String, ProductItem>{};
           if (productsSnapshot.hasData) {
             for (final doc in productsSnapshot.data!.docs) {
               final data = doc.data() as Map<String, dynamic>;
               final name = _getString(data, 'name') ?? '';
               final amount = (_getDouble(data, 'amount') ?? 0.0);
-              userProducts[name] = amount;
+              final unit = _getString(data, 'unit') ?? 'шт';
+              if (name.isNotEmpty) {
+                userProducts[name] = ProductItem(name: name, amount: amount, unit: unit);
+              }
             }
           }
 
@@ -69,22 +79,57 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           final difficulty = _getString(recipeData, 'difficulty');
           final imageUrl = _getString(recipeData, 'image_url');
           
-          // Ингредиенты рецепта (простой список строк)
-          final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+          // Ингредиенты рецепта — БЕРЕМ ИЗ detailed_ingredients!
+          final recipeIngredients = _parseDetailedIngredients(recipeData['detailed_ingredients']);
           
-          // Проверяем доступность каждого ингредиента
-          final availableIngredients = <String>[];
-          final missingIngredients = <String>[];
+          // Проверяем каждый ингредиент
+          final ingredientStatuses = <IngredientStatus>[];
+          bool hasMissing = false;
           
-          for (final ingredient in recipeIngredients) {
-            if (userProducts.containsKey(ingredient)) {
-              availableIngredients.add(ingredient);
+          for (final ing in recipeIngredients) {
+            final normalizedName = ing.name.toLowerCase().trim();
+            
+            // Проверяем "всегда доступные"
+            if (_alwaysAvailableIngredients.contains(normalizedName)) {
+              ingredientStatuses.add(IngredientStatus(
+                name: ing.name,
+                amount: ing.amount,
+                unit: ing.unit,
+                isAvailable: true,
+                missingDisplay: '',
+              ));
+              continue;
+            }
+            
+            // Проверяем наличие у пользователя
+            final userProduct = userProducts[ing.name];
+            final availableInBase = userProduct != null 
+                ? _convertToBaseUnit(userProduct.amount, userProduct.unit)
+                : 0.0;
+            final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
+            
+            final isAvailable = availableInBase >= requiredInBase;
+            if (!isAvailable) {
+              hasMissing = true;
+              final missingInBase = requiredInBase - availableInBase;
+              final missingDisplay = _formatAmount(missingInBase, ing.unit);
+              ingredientStatuses.add(IngredientStatus(
+                name: ing.name,
+                amount: ing.amount,
+                unit: ing.unit,
+                isAvailable: false,
+                missingDisplay: missingDisplay,
+              ));
             } else {
-              missingIngredients.add(ingredient);
+              ingredientStatuses.add(IngredientStatus(
+                name: ing.name,
+                amount: ing.amount,
+                unit: ing.unit,
+                isAvailable: true,
+                missingDisplay: '',
+              ));
             }
           }
-          
-          final canCook = missingIngredients.isEmpty;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -130,7 +175,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 const SizedBox(height: 16),
 
                 // Блок "Недостаточно ингредиентов"
-                if (!canCook)
+                if (hasMissing)
                   Container(
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
@@ -146,8 +191,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                           style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
-                        ...missingIngredients.map((ingredient) {
-                          return Text('• $ingredient');
+                        ...ingredientStatuses.where((s) => !s.isAvailable).map((status) {
+                          return Text('• ${status.missingDisplay} ${status.name}');
                         }).toList(),
                       ],
                     ),
@@ -159,14 +204,14 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: recipeIngredients.map((ingredient) {
-                        final isAvailable = userProducts.containsKey(ingredient);
+                      children: ingredientStatuses.map((status) {
+                        final text = '${status.amount.toStringAsFixed(status.amount % 1 == 0 ? 0 : 1)} ${status.unit} ${status.name}';
                         
                         return Chip(
-                          label: Text(ingredient),
-                          backgroundColor: isAvailable ? Colors.green[100] : Colors.red[100],
+                          label: Text(text),
+                          backgroundColor: status.isAvailable ? Colors.green[100] : Colors.red[100],
                           labelStyle: TextStyle(
-                            color: isAvailable ? Colors.green[900] : Colors.red[900],
+                            color: status.isAvailable ? Colors.green[900] : Colors.red[900],
                             fontWeight: FontWeight.w500,
                           ),
                         );
@@ -203,21 +248,38 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               return const SizedBox.shrink();
             }
 
-            final userProducts = <String, double>{};
+            final userProducts = <String, ProductItem>{};
             if (snapshot.hasData) {
               for (final doc in snapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
                 final name = _getString(data, 'name') ?? '';
                 final amount = (_getDouble(data, 'amount') ?? 0.0);
-                userProducts[name] = amount;
+                final unit = _getString(data, 'unit') ?? 'шт';
+                if (name.isNotEmpty) {
+                  userProducts[name] = ProductItem(name: name, amount: amount, unit: unit);
+                }
               }
             }
 
             final recipeData = widget.document.data() as Map<String, dynamic>;
-            final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+            final recipeIngredients = _parseDetailedIngredients(recipeData['detailed_ingredients']);
             
-            final missingCount = recipeIngredients.where((ing) => !userProducts.containsKey(ing)).length;
-            final canCook = missingCount == 0;
+            bool canCook = true;
+            for (final ing in recipeIngredients) {
+              final normalizedName = ing.name.toLowerCase().trim();
+              if (_alwaysAvailableIngredients.contains(normalizedName)) continue;
+              
+              final userProduct = userProducts[ing.name];
+              final availableInBase = userProduct != null 
+                  ? _convertToBaseUnit(userProduct.amount, userProduct.unit)
+                  : 0.0;
+              final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
+              
+              if (availableInBase < requiredInBase) {
+                canCook = false;
+                break;
+              }
+            }
 
             return ElevatedButton(
               onPressed: canCook ? _onCookingPressed : null,
@@ -239,34 +301,67 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  List<String> _parseRecipeIngredients(dynamic ingredientsData) {
-    final List<String> result = [];
-    
+  List<RecipeIngredient> _parseDetailedIngredients(dynamic ingredientsData) {
+    final List<RecipeIngredient> result = [];
     if (ingredientsData is List) {
       for (var item in ingredientsData) {
-        if (item is String) {
-          final trimmed = item.trim();
-          if (trimmed.isNotEmpty) {
-            result.add(trimmed);
+        if (item is Map<String, dynamic>) {
+          final name = _getString(item, 'name') ?? '';
+          final amount = _getDouble(item, 'amount') ?? 1.0;
+          final unit = _getString(item, 'unit') ?? 'шт';
+          if (name.isNotEmpty) {
+            result.add(RecipeIngredient(name: name, amount: amount, unit: unit));
           }
         }
       }
     }
-    
     return result;
+  }
+
+  String _formatAmount(double baseAmount, String originalUnit) {
+    if (originalUnit == 'г' || originalUnit == 'кг') {
+      if (baseAmount >= 1000) {
+        return '${(baseAmount / 1000).toStringAsFixed(1)} кг';
+      } else {
+        return '${baseAmount.toStringAsFixed(0)} г';
+      }
+    } else if (originalUnit == 'мл' || originalUnit == 'л') {
+      if (baseAmount >= 1000) {
+        return '${(baseAmount / 1000).toStringAsFixed(1)} л';
+      } else {
+        return '${baseAmount.toStringAsFixed(0)} мл';
+      }
+    } else {
+      return '${baseAmount.toStringAsFixed(0)} $originalUnit';
+    }
+  }
+
+  double _convertToBaseUnit(double amount, String unit) {
+    switch (unit.toLowerCase()) {
+      case 'кг': return amount * 1000;
+      case 'г': return amount;
+      case 'л': return amount * 1000;
+      case 'мл': return amount;
+      default: return amount;
+    }
   }
 
   void _shareRecipe() {
     final recipeData = widget.document.data() as Map<String, dynamic>;
     final title = _getString(recipeData, 'title') ?? '';
-    final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+    final recipeIngredients = _parseDetailedIngredients(recipeData['detailed_ingredients']);
     final instructions = _getString(recipeData, 'instructions') ?? '';
 
     final text = '''
 $title
 
 Ингредиенты:
-${recipeIngredients.map((ing) => '• $ing').join('\n')}
+${recipeIngredients.map((ing) {
+      final amountStr = ing.amount == ing.amount.toInt()
+          ? ing.amount.toInt().toString()
+          : ing.amount.toStringAsFixed(1);
+      return '• $amountStr ${ing.unit} ${ing.name}';
+    }).join('\n')}
 
 Инструкция:
 $instructions
@@ -300,26 +395,55 @@ $instructions
   int? _getInt(Map<String, dynamic> map, String key) {
     final value = map[key];
     if (value == null) return null;
-    
     if (value is int) return value;
     if (value is double) return value.toInt();
     if (value is String) {
       final num = double.tryParse(value);
       return num?.toInt();
     }
-    
     return null;
   }
-
+  
   double? _getDouble(Map<String, dynamic> map, String key) {
     final value = map[key];
     if (value == null) return null;
-    
     if (value is num) return value.toDouble();
     if (value is String) {
       return double.tryParse(value);
     }
-    
     return null;
   }
+}
+
+// Модели данных
+class RecipeIngredient {
+  final String name;
+  final double amount;
+  final String unit;
+
+  RecipeIngredient({required this.name, required this.amount, required this.unit});
+}
+
+class ProductItem {
+  final String name;
+  final double amount;
+  final String unit;
+
+  ProductItem({required this.name, required this.amount, required this.unit});
+}
+
+class IngredientStatus {
+  final String name;
+  final double amount;
+  final String unit;
+  final bool isAvailable;
+  final String missingDisplay;
+
+  IngredientStatus({
+    required this.name,
+    required this.amount,
+    required this.unit,
+    required this.isAvailable,
+    required this.missingDisplay,
+  });
 }

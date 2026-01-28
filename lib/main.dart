@@ -54,7 +54,7 @@ Future<void> _loadRecipesToCloud() async {
       'cuisine': recipe['cuisine'],
       'calories': recipe['calories'],
       'ingredients': recipe['ingredients'], // ← массив строк
-      'detailed_ingredients': ingredients,  // ← массив объектов
+      'detailed_ingredients': recipe['detailed_ingredients'],  // ← массив объектов
       'instructions': recipe['instructions'],
       'total_time_min': recipe['total_time_min'],
       'prep_time_min': recipe['prep_time_min'],
