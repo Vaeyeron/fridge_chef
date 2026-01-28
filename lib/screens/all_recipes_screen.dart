@@ -15,13 +15,13 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   String _searchQuery = '';
   bool _showFilters = false;
   
-  // Фильтры (применяются только к "Доступным рецептам")
+  // Фильтры
   String _selectedCategory = 'Все категории';
   String _selectedDifficulty = 'Любая';
   String _selectedCuisine = 'Любая';
   RangeValues _calorieRange = const RangeValues(0, 1000);
 
-  // Списки для фильтров (строчные буквы как в JSON)
+  // Списки для фильтров
   final List<String> _categories = [
     'Все категории',
     'завтрак',
@@ -47,6 +47,13 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     'греческая',
     'русская',
   ];
+
+  // "Всегда доступные" ингредиенты
+  static const Set<String> _alwaysAvailableIngredients = {
+    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
+    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
+    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
+  };
 
   bool get _hasActiveFilters {
     return _selectedCategory != 'Все категории' ||
@@ -88,42 +95,31 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
             ],
           ),
           actions: [
-            // Фильтры только для активной вкладки "Доступные"
-            Builder(
-              builder: (context) {
-                final tabController = DefaultTabController.of(context);
-                final isAvailableTab = tabController?.index == 0;
-                
-                if (!isAvailableTab) return const SizedBox();
-                
-                return Stack(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.filter_list, color: Colors.white),
-                      onPressed: () => setState(() => _showFilters = !_showFilters),
-                    ),
-                    if (_hasActiveFilters)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+            Stack(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.filter_list, color: Colors.white),
+                  onPressed: () => setState(() => _showFilters = !_showFilters),
+                ),
+                if (_hasActiveFilters)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
                       ),
-                  ],
-                );
-              },
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
         body: Column(
           children: [
-            // Панель поиска (общая для обеих вкладок)
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
@@ -153,87 +149,73 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
               ),
             ),
 
-            // Панель фильтров (только для "Доступных")
-            Builder(
-              builder: (context) {
-                final tabController = DefaultTabController.of(context);
-                final isAvailableTab = tabController?.index == 0;
-                
-                if (!isAvailableTab || !_showFilters) return const SizedBox();
-                
-                return Container(
-                  padding: const EdgeInsets.all(16),
-                  color: Colors.orange.withOpacity(0.1),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Фильтры',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                          ),
-                          TextButton(
-                            onPressed: _clearFilters,
-                            child: const Text('Очистить всё', style: TextStyle(color: Colors.orange)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      
-                      // Категория
-                      _buildFilterDropdown(
-                        'Категория',
-                        _selectedCategory,
-                        _categories,
-                        (value) => setState(() => _selectedCategory = value),
-                      ),
-                      const SizedBox(height: 12),
-                      
-                      // Сложность
-                      _buildFilterDropdown(
-                        'Сложность',
-                        _selectedDifficulty,
-                        _difficulties,
-                        (value) => setState(() => _selectedDifficulty = value),
-                      ),
-                      const SizedBox(height: 12),
-                      
-                      // Кухня
-                      _buildFilterDropdown(
-                        'Кухня',
-                        _selectedCuisine,
-                        _cuisines,
-                        (value) => setState(() => _selectedCuisine = value),
-                      ),
-                      const SizedBox(height: 12),
-                      
-                      // Калории
-                      Text('Калории: ${_calorieRange.start.toInt()} - ${_calorieRange.end.toInt()} ккал'),
-                      RangeSlider(
-                        values: _calorieRange,
-                        min: 0,
-                        max: 1000,
-                        divisions: 100,
-                        labels: RangeLabels(
-                          _calorieRange.start.toInt().toString(),
-                          _calorieRange.end.toInt().toString(),
+            if (_showFilters)
+              Container(
+                padding: const EdgeInsets.all(16),
+                color: Colors.orange.withOpacity(0.1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Фильтры',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
-                        onChanged: (values) => setState(() => _calorieRange = values),
+                        TextButton(
+                          onPressed: _clearFilters,
+                          child: const Text('Очистить всё', style: TextStyle(color: Colors.orange)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    
+                    _buildFilterDropdown(
+                      'Категория',
+                      _selectedCategory,
+                      _categories,
+                      (value) => setState(() => _selectedCategory = value),
+                    ),
+                    const SizedBox(height: 12),
+                    
+                    _buildFilterDropdown(
+                      'Сложность',
+                      _selectedDifficulty,
+                      _difficulties,
+                      (value) => setState(() => _selectedDifficulty = value),
+                    ),
+                    const SizedBox(height: 12),
+                    
+                    _buildFilterDropdown(
+                      'Кухня',
+                      _selectedCuisine,
+                      _cuisines,
+                      (value) => setState(() => _selectedCuisine = value),
+                    ),
+                    const SizedBox(height: 12),
+                    
+                    Text('Калории: ${_calorieRange.start.toInt()} - ${_calorieRange.end.toInt()} ккал'),
+                    RangeSlider(
+                      values: _calorieRange,
+                      min: 0,
+                      max: 1000,
+                      divisions: 100,
+                      labels: RangeLabels(
+                        _calorieRange.start.toInt().toString(),
+                        _calorieRange.end.toInt().toString(),
                       ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                      onChanged: (values) => setState(() => _calorieRange = values),
+                    ),
+                  ],
+                ),
+              ),
 
-            // Содержимое табов
             Expanded(
               child: TabBarView(
                 children: [
-                  _buildAvailableRecipesTab(user.uid), // ← Доступные рецепты
-                  _buildAllRecipesTab(),               // ← Все рецепты
+                  _buildAvailableRecipesTab(user.uid),
+                  _buildAllRecipesTab(),
                 ],
               ),
             ),
@@ -255,7 +237,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
           return const Center(child: Text('Нет рецептов'));
         }
 
-        // Загружаем продукты пользователя
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('users')
@@ -267,19 +248,24 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            // Парсим продукты пользователя (по base_name)
-            final userProducts = <String>{};
+            final userProducts = <String, ProductItem>{};
             if (productsSnapshot.hasData) {
               for (final doc in productsSnapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
                 final baseName = _getString(data, 'base_name') ?? _getString(data, 'name') ?? '';
+                final amount = (_getDouble(data, 'amount') ?? 0.0);
+                final unit = _getString(data, 'unit') ?? 'шт';
                 if (baseName.isNotEmpty) {
-                  userProducts.add(baseName);
+                  userProducts[baseName] = ProductItem(
+                    fullName: _getString(data, 'full_name') ?? baseName,
+                    baseName: baseName,
+                    amount: amount,
+                    unit: unit,
+                  );
                 }
               }
             }
 
-            // Фильтруем рецепты
             final availableRecipes = <QueryDocumentSnapshot>[];
             final allRecipes = recipesSnapshot.data!.docs;
 
@@ -293,15 +279,25 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
                 for (var item in detailedIngredients) {
                   if (item is Map<String, dynamic>) {
                     final ingredientName = _getString(item, 'name') ?? '';
+                    final requiredAmount = _getDouble(item, 'amount') ?? 1.0;
+                    final requiredUnit = _getString(item, 'unit') ?? 'шт';
+                    
                     if (ingredientName.isEmpty) continue;
                     
-                    // Проверяем "всегда доступные"
                     if (_isAlwaysAvailable(ingredientName)) {
                       continue;
                     }
                     
-                    // Проверяем наличие у пользователя
-                    if (!userProducts.contains(ingredientName)) {
+                    final userProduct = userProducts[ingredientName];
+                    if (userProduct == null) {
+                      hasAllIngredients = false;
+                      break;
+                    }
+                    
+                    final requiredInBase = _convertToBaseUnit(requiredAmount, requiredUnit);
+                    final availableInBase = _convertToBaseUnit(userProduct.amount, userProduct.unit);
+                    
+                    if (availableInBase < requiredInBase) {
                       hasAllIngredients = false;
                       break;
                     }
@@ -326,19 +322,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
       },
     );
   }
-
-  // Метод для проверки "всегда доступных" ингредиентов
-  bool _isAlwaysAvailable(String ingredientName) {
-    final normalized = ingredientName.toLowerCase().trim();
-    return _alwaysAvailableIngredients.contains(normalized);
-  }
-
-  // Список "всегда доступных" ингредиентов (добавьте в начало класса)
-  static const Set<String> _alwaysAvailableIngredients = {
-    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
-    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
-    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
-  };
 
   Widget _buildAllRecipesTab() {
     return StreamBuilder<QuerySnapshot>(
@@ -401,18 +384,15 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     );
   }
 
-  // Фильтрация для доступных рецептов
   List<QueryDocumentSnapshot> _filterRecipes(List<QueryDocumentSnapshot> recipes) {
     return recipes.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
       
-      // === ПОИСК ===
       final title = (_getString(data, 'title') ?? '').toLowerCase();
       if (_searchQuery.isNotEmpty && !title.contains(_searchQuery)) {
         return false;
       }
       
-      // === КАТЕГОРИЯ ===
       if (_selectedCategory != 'Все категории') {
         final recipeCategory = _getString(data, 'category') ?? '';
         if (recipeCategory != _selectedCategory) {
@@ -420,7 +400,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         }
       }
       
-      // === СЛОЖНОСТЬ ===
       if (_selectedDifficulty != 'Любая') {
         final recipeDifficulty = _getString(data, 'difficulty') ?? '';
         if (recipeDifficulty != _selectedDifficulty) {
@@ -428,7 +407,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         }
       }
       
-      // === КУХНЯ ===
       if (_selectedCuisine != 'Любая') {
         final recipeCuisine = _getString(data, 'cuisine') ?? '';
         if (recipeCuisine != _selectedCuisine) {
@@ -436,7 +414,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         }
       }
       
-      // === КАЛОРИИ ===
       final recipeCalories = _getInt(data, 'calories') ?? 0;
       if (recipeCalories < _calorieRange.start || recipeCalories > _calorieRange.end) {
         return false;
@@ -446,12 +423,10 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     }).toList();
   }
 
-  // Фильтрация для всех рецептов (без проверки ингредиентов)
   List<QueryDocumentSnapshot> _filterAllRecipes(List<QueryDocumentSnapshot> recipes) {
     return recipes.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
       
-      // === ПОИСК ===
       final title = (_getString(data, 'title') ?? '').toLowerCase();
       if (_searchQuery.isNotEmpty && !title.contains(_searchQuery)) {
         return false;
@@ -459,21 +434,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
       
       return true;
     }).toList();
-  }
-
-  List<String> _parseIngredients(dynamic ingredientsData) {
-    final List<String> result = [];
-    if (ingredientsData is List) {
-      for (var item in ingredientsData) {
-        if (item is Map<String, dynamic>) {
-          final name = item['name'] as String?;
-          if (name != null) result.add(name);
-        } else if (item is String) {
-          result.add(item);
-        }
-      }
-    }
-    return result;
   }
 
   Widget _buildFilterDropdown(String label, String value, List<String> items, ValueChanged<String> onChanged) {
@@ -499,13 +459,42 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   
   int? _getInt(Map<String, dynamic> map, String key) {
     final value = map[key];
+    if (value == null) return null;
     if (value is int) return value;
     if (value is double) return value.toInt();
+    if (value is String) {
+      final num = double.tryParse(value);
+      return num?.toInt();
+    }
     return null;
+  }
+  
+  double? _getDouble(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value);
+    }
+    return null;
+  }
+
+  bool _isAlwaysAvailable(String ingredientName) {
+    final normalized = ingredientName.toLowerCase().trim();
+    return _alwaysAvailableIngredients.contains(normalized);
+  }
+
+  double _convertToBaseUnit(double amount, String unit) {
+    switch (unit.toLowerCase()) {
+      case 'кг': return amount * 1000;
+      case 'г': return amount;
+      case 'л': return amount * 1000;
+      case 'мл': return amount;
+      default: return amount;
+    }
   }
 }
 
-// Компонент карточки рецепта
 class _RecipeCard extends StatelessWidget {
   final String title;
   final String? category;
@@ -589,4 +578,18 @@ class _InfoChip extends StatelessWidget {
       ],
     );
   }
+}
+
+class ProductItem {
+  final String fullName;
+  final String baseName;
+  final double amount;
+  final String unit;
+
+  ProductItem({
+    required this.fullName,
+    required this.baseName,
+    required this.amount,
+    required this.unit,
+  });
 }

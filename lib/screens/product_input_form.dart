@@ -33,9 +33,9 @@ class _ProductInputFormState extends State<ProductInputForm> {
   void _selectExpiryDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      initialDate: DateTime.now(), // Начальная дата — сегодня
+      firstDate: DateTime.now(),  // ← Минимальная дата — сегодня
+      lastDate: DateTime(2030),   // Максимальная дата
     );
     if (picked != null && picked != _expiryDate) {
       setState(() {
