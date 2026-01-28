@@ -14,6 +14,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   final TextEditingController _passwordController = TextEditingController();
   bool _isLogin = true;
   bool _isLoading = false;
+  bool _obscurePassword = true;
   String? _errorMessage;
 
   late AnimationController _animationController;
@@ -237,13 +238,23 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
               ),
               const SizedBox(height: 16),
 
-              // Пароль
+              // Пароль (ИСПРАВЛЕНО)
               TextField(
                 controller: _passwordController,
                 decoration: InputDecoration(
                   labelText: 'Пароль',
                   prefixIcon: const Icon(Icons.lock, color: Colors.green),
-                  suffixIcon: const Icon(Icons.visibility_off, color: Colors.grey),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      color: _obscurePassword ? Colors.grey : Colors.green,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Colors.green),
@@ -253,7 +264,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                     borderSide: const BorderSide(color: Colors.green, width: 2),
                   ),
                 ),
-                obscureText: true,
+                obscureText: _obscurePassword, // ← СВЯЗЬ С ПЕРЕМЕННОЙ
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _authenticate(),
               ),
