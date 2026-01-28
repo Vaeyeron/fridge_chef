@@ -129,7 +129,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     // Фильтр поиска
     if (searchQuery.isNotEmpty) {
       filtered = filtered.where((recipe) {
-        final name = recipe['name'] as String? ?? '';
+        final name = recipe['title'] as String? ?? '';
         return name.toLowerCase().contains(searchQuery.toLowerCase());
       }).toList();
     }
@@ -345,7 +345,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
                     itemBuilder: (context, index) {
                       final recipe = filteredRecipes[index];
                       return ListTile(
-                        title: Text(recipe['name'] ?? 'Без названия'),
+                        title: Text(recipe['title'] ?? 'Без названия'),
                         subtitle: Text(
                           '${recipe['category'] ?? ''} • ${recipe['calories'] ?? 0} ккал',
                         ),

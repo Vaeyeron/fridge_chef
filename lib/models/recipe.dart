@@ -40,43 +40,66 @@ class Recipe {
   });
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
-    final ingredients = List<String>.from(json['ingredients']);
-    final instructions = json['instructions'] as String? ?? ''; // ✅ Безопасное приведение
-
-    final detailedIngredients = json['detailed_ingredients'] != null
-        ? (json['detailed_ingredients'] as List)
-            .map((i) => IngredientDetail.fromJson(i as Map<String, dynamic>))
-            .toList()
-        : null;
-
-    final equipment = json['equipment'] != null
-        ? List<String>.from(json['equipment'])
-        : null;
-
-    final steps = json['steps'] != null
-        ? (json['steps'] as List)
-            .map((s) => RecipeStep.fromJson(s as Map<String, dynamic>))
-            .toList()
-        : null;
+    // Обработка ingredients
+    List<String> ingredients = [];
+    final rawIngredients = json['ingredients'];
+    
+    if (rawIngredients is List) {
+      for (var item in rawIngredients) {
+        if (item is Map<String, dynamic>) {
+          final name = item['name'] as String?;
+          if (name != null) ingredients.add(name);
+        } else if (item is String) {
+          ingredients.add(item);
+        }
+      }
+    }
 
     return Recipe(
-      id: json['id'],
-      title: json['title'],
-      imageUrl: json['image_url'],
-      prepTimeMin: json['prep_time_min'],
-      servings: json['servings'],
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? 'Без названия',
+      imageUrl: json['image_url'] as String?, // ← Теперь это строка
+      prepTimeMin: (json['prep_time_min'] as num?)?.toInt() ?? 0,
+      servings: (json['servings'] as num?)?.toInt() ?? 1,
       ingredients: ingredients,
-      instructions: instructions, // ✅ Теперь всегда строка
-      detailedIngredients: detailedIngredients,
-      equipment: equipment,
-      steps: steps,
-      category: json['category'],
-      difficulty: json['difficulty'],
-      cuisine: json['cuisine'],
-      totalTimeMin: json['total_time_min'],
-      cookTimeMin: json['cook_time_min'],
-      calories: json['calories'],
+      instructions: json['instructions'] as String? ?? '', // ← Теперь это строка
+      detailedIngredients: _parseDetailedIngredients(json['detailed_ingredients']),
+      equipment: _parseStringList(json['equipment']),
+      steps: _parseSteps(json['steps']),
+      category: json['category'] as String?,
+      difficulty: json['difficulty'] as String?,
+      cuisine: json['cuisine'] as String?,
+      totalTimeMin: (json['total_time_min'] as num?)?.toInt(),
+      cookTimeMin: (json['cook_time_min'] as num?)?.toInt(),
+      calories: (json['calories'] as num?)?.toInt(),
     );
+  }
+
+  static List<IngredientDetail>? _parseDetailedIngredients(dynamic value) {
+    if (value is List) {
+      return value
+          .whereType<Map<String, dynamic>>()
+          .map((i) => IngredientDetail.fromJson(i))
+          .toList();
+    }
+    return null;
+  }
+
+  static List<String>? _parseStringList(dynamic value) {
+    if (value is List) {
+      return value.whereType<String>().toList();
+    }
+    return null;
+  }
+
+  static List<RecipeStep>? _parseSteps(dynamic value) {
+    if (value is List) {
+      return value
+          .whereType<Map<String, dynamic>>()
+          .map((s) => RecipeStep.fromJson(s))
+          .toList();
+    }
+    return null;
   }
 }
 
@@ -95,10 +118,10 @@ class IngredientDetail {
 
   factory IngredientDetail.fromJson(Map<String, dynamic> json) {
     return IngredientDetail(
-      name: json['name'],
-      amount: (json['amount'] is int) ? (json['amount'] as int).toDouble() : json['amount'],
-      unit: json['unit'],
-      preparation: json['preparation'] ?? '',
+      name: json['name'] as String? ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      unit: json['unit'] as String? ?? '',
+      preparation: json['preparation'] as String? ?? '',
     );
   }
 }
@@ -116,9 +139,9 @@ class RecipeStep {
 
   factory RecipeStep.fromJson(Map<String, dynamic> json) {
     return RecipeStep(
-      stepNumber: json['step_number'],
-      description: json['description'],
-      timeMin: json['time_min'],
+      stepNumber: (json['step_number'] as num?)?.toInt() ?? 0,
+      description: json['description'] as String? ?? '',
+      timeMin: (json['time_min'] as num?)?.toInt(),
     );
   }
 }

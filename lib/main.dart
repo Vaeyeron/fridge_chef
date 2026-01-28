@@ -1,18 +1,69 @@
-// lib/main.dart
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'screens/all_products_screen.dart';
-import 'screens/recipe_search_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'screens/auth_screen.dart';
+import 'screens/main_wrapper.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.web);
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  
+  // Загрузить рецепты в облако при старте
+  await _loadRecipesToCloud();
+  
   runApp(const MyApp());
+}
+
+Future<void> _loadRecipesToCloud() async {
+  final firestore = FirebaseFirestore.instance;
+  
+  // Проверить, есть ли рецепты в облаке
+  final snapshot = await firestore.collection('recipes').limit(1).get();
+  if (snapshot.docs.isNotEmpty) return; // Уже есть
+  
+  // Загрузить из JSON в облако
+  final jsonString = await rootBundle.loadString('assets/data/recipes.json');
+  final List<dynamic> recipesJson = json.decode(jsonString);
+  
+  for (final recipe in recipesJson) {
+    // Безопасное извлечение ingredients
+    final ingredients = <Map<String, dynamic>>[];
+    final detailedIngredients = recipe['detailed_ingredients'];
+    
+    if (detailedIngredients is List) {
+      for (var item in detailedIngredients) {
+        if (item is Map<String, dynamic>) {
+          ingredients.add({
+            'name': item['name'] ?? '',
+            'amount': item['amount'] ?? 0.0,
+            'unit': item['unit'] ?? 'шт',
+          });
+        }
+      }
+    }
+
+    await firestore.collection('recipes').add({
+      'title': recipe['title'],
+      'category': recipe['category'],
+      'difficulty': recipe['difficulty'],
+      'cuisine': recipe['cuisine'],
+      'calories': recipe['calories'],
+      'ingredients': recipe['ingredients'], // ← массив строк
+      'detailed_ingredients': ingredients,  // ← массив объектов
+      'instructions': recipe['instructions'],
+      'total_time_min': recipe['total_time_min'],
+      'prep_time_min': recipe['prep_time_min'],
+      'cook_time_min': recipe['cook_time_min'],
+      'servings': recipe['servings'],
+      'equipment': recipe['equipment'],
+      'image_url': recipe['image_url'],
+    });
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -23,140 +74,11 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'FridgeChef',
       theme: ThemeData(
+        fontFamily: 'NotoSans', // ← ДОБАВЛЕНО
         primarySwatch: Colors.green,
-        scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(color: Colors.orange),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange,
-            foregroundColor: Colors.white,
-          ),
-        ),
       ),
       home: const MainWrapper(),
       debugShowCheckedModeBanner: false,
-    );
-  }
-}
-
-class MainWrapper extends StatelessWidget {
-  const MainWrapper({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-
-        if (snapshot.hasData && snapshot.data != null) {
-          return MainScreen(); // ← Без const!
-        }
-
-        return const AuthScreen();
-      },
-    );
-  }
-}
-
-// ✅ ВСТРОЕННЫЙ ЭКРАН НАСТРОЕК
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
-
-  Future<void> _signOut(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Настройки'),
-        backgroundColor: Colors.orange,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Аккаунт',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Email: ${user?.email ?? 'Неизвестно'}',
-              style: const TextStyle(fontSize: 16),
-            ),
-            const SizedBox(height: 32),
-            const Text(
-              'Действия',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _signOut(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                minimumSize: const Size(double.infinity, 50),
-              ),
-              child: const Text(
-                'Выйти из аккаунта',
-                style: TextStyle(fontSize: 16, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
-
-  @override
-  State<MainScreen> createState() => _MainScreenState();
-}
-
-class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
-
-  late final List<Widget> _screens;
-
-  @override
-  void initState() {
-    super.initState();
-    _screens = [
-      RecipeSearchScreen(),
-      AllProductsScreen(),
-      const SettingsScreen(), // ← Теперь работает!
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.restaurant), label: 'Рецепты'),
-          BottomNavigationBarItem(icon: Icon(Icons.kitchen), label: 'Продукты'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Настройки'),
-        ],
-        selectedItemColor: Colors.orange,
-        unselectedItemColor: Colors.grey,
-      ),
     );
   }
 }

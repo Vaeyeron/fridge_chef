@@ -1,273 +1,275 @@
-// lib/screens/recipe_detail_screen.dart
-
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
-import '../models/product.dart';
-import '../models/recipe.dart';
-import '../services/product_service.dart';
-import '../services/recipe_service.dart';
-import '../services/recipe_service.dart'; // ← должен быть
 
 class RecipeDetailScreen extends StatefulWidget {
-  final Recipe recipe;
+  final DocumentSnapshot document;
 
-  const RecipeDetailScreen({super.key, required this.recipe});
+  const RecipeDetailScreen({super.key, required this.document});
 
   @override
   State<RecipeDetailScreen> createState() => _RecipeDetailScreenState();
 }
 
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
-  List<MissingIngredientDetail> _getMissingIngredients() {
-    return RecipeService.getMissingIngredients(widget.recipe, ProductService.products);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final recipe = widget.recipe;
-    final List<MissingIngredientDetail> missing = _getMissingIngredients();
-    final canCook = missing.isEmpty;
+    final user = FirebaseAuth.instance.currentUser;
+    
+    if (user == null) {
+      return const Scaffold(body: Center(child: Text('Не авторизован')));
+    }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(recipe.title),
+        title: Text(_getString(widget.document.data() as Map<String, dynamic>, 'title') ?? 'Рецепт'),
         backgroundColor: Colors.orange,
         actions: [
           IconButton(
             icon: const Icon(Icons.share, color: Colors.white),
-            onPressed: _shareRecipe,
+            onPressed: () => _shareRecipe(),
             tooltip: 'Поделиться рецептом',
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Картинка
-            // Локальная картинка
-            if (recipe.imageUrl != null && recipe.imageUrl!.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  'assets/images/${recipe.imageUrl!}',
-                  height: 200,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 200,
-                      color: Colors.grey[300],
-                      child: const Center(child: Icon(Icons.image, size: 48, color: Colors.grey)),
-                    );
-                  },
-                ),
-              ),
-            if (recipe.imageUrl != null && recipe.imageUrl!.isNotEmpty)
-              const SizedBox(height: 16),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('products')
+            .snapshots(),
+        builder: (context, productsSnapshot) {
+          if (productsSnapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-            // Основная информация
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+          // Парсим продукты пользователя
+          final userProducts = <String, double>{};
+          if (productsSnapshot.hasData) {
+            for (final doc in productsSnapshot.data!.docs) {
+              final data = doc.data() as Map<String, dynamic>;
+              final name = _getString(data, 'name') ?? '';
+              final amount = (_getDouble(data, 'amount') ?? 0.0);
+              userProducts[name] = amount;
+            }
+          }
+
+          // Парсим рецепт
+          final recipeData = widget.document.data() as Map<String, dynamic>;
+          final title = _getString(recipeData, 'title') ?? 'Без названия';
+          final instructions = _getString(recipeData, 'instructions') ?? '';
+          final prepTime = _getInt(recipeData, 'prep_time_min') ?? 0;
+          final cookTime = _getInt(recipeData, 'cook_time_min') ?? 0;
+          final totalTime = _getInt(recipeData, 'total_time_min') ?? (prepTime + cookTime);
+          final servings = _getInt(recipeData, 'servings') ?? 1;
+          final calories = _getInt(recipeData, 'calories') ?? 0;
+          final category = _getString(recipeData, 'category');
+          final cuisine = _getString(recipeData, 'cuisine');
+          final difficulty = _getString(recipeData, 'difficulty');
+          final imageUrl = _getString(recipeData, 'image_url');
+          
+          // Ингредиенты рецепта (простой список строк)
+          final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+          
+          // Проверяем доступность каждого ингредиента
+          final availableIngredients = <String>[];
+          final missingIngredients = <String>[];
+          
+          for (final ingredient in recipeIngredients) {
+            if (userProducts.containsKey(ingredient)) {
+              availableIngredients.add(ingredient);
+            } else {
+              missingIngredients.add(ingredient);
+            }
+          }
+          
+          final canCook = missingIngredients.isEmpty;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Chip(label: Text('⏱️ Подготовка: ${recipe.prepTimeMin} мин')),
-                if (recipe.cookTimeMin != null)
-                  Chip(label: Text('🔥 Готовка: ${recipe.cookTimeMin} мин')),
-                if (recipe.totalTimeMin != null)
-                  Chip(label: Text('⏳ Всего: ${recipe.totalTimeMin} мин')),
-                Chip(label: Text('🍽️ Порций: ${recipe.servings}')),
-                if (recipe.calories != null) // ← НОВЫЙ ЧИП
-                  Chip(label: Text('🔥 Калории: ${recipe.calories} ккал')),
-                if (recipe.category != null) Chip(label: Text('🏷️ ${recipe.category}')),
-                if (recipe.cuisine != null) Chip(label: Text('🌍 ${recipe.cuisine}')),
-                if (recipe.difficulty != null) Chip(label: Text('💡 ${recipe.difficulty}')),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // ✅ БЛОК "НЕДОСТАТОЧНО ИНГРЕДИЕНТОВ" — СРАЗУ ПОСЛЕ ОСНОВНОЙ ИНФОРМАЦИИ
-            if (!canCook)
-              Container(
-                padding: const EdgeInsets.all(12),
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: Colors.red[50],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '❌ Недостаточно ингредиентов',
-                      style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                // Картинка
+                if (imageUrl != null && imageUrl.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/images/$imageUrl',
+                      height: 200,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          height: 200,
+                          color: Colors.grey[300],
+                          child: const Center(child: Icon(Icons.image, size: 48, color: Colors.grey)),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    ...missing.map((m) {
-                      final reqStr = '${m.requiredAmount.toStringAsFixed(m.requiredAmount % 1 == 0 ? 0 : 1)} ${m.requiredUnit}';
-                      final availStr = '${m.availableAmount.toStringAsFixed(m.availableAmount % 1 == 0 ? 0 : 1)} ${m.availableUnit}';
-                      return Text('• $reqStr ${m.name} (у вас $availStr)');
-                    }).toList(),
-                  ],
-                ),
-              ),
+                  ),
+                if (imageUrl != null && imageUrl.isNotEmpty)
+                  const SizedBox(height: 16),
 
-            // Посуда
-            if (recipe.equipment != null && recipe.equipment!.isNotEmpty)
-              _buildSection('Посуда / Оборудование', children: [
+                // Основная информация
                 Wrap(
                   spacing: 8,
-                  runSpacing: 8,
-                  children: recipe.equipment!
-                      .map((e) => Chip(
-                            label: Text(e),
-                            backgroundColor: Colors.blue[100],
-                            labelStyle: const TextStyle(fontWeight: FontWeight.w500),
-                          ))
-                      .toList(),
+                  runSpacing: 4,
+                  children: [
+                    if (prepTime > 0) Chip(label: Text('⏱️ Подготовка: $prepTime мин')),
+                    if (cookTime > 0) Chip(label: Text('🔥 Готовка: $cookTime мин')),
+                    if (totalTime > 0) Chip(label: Text('⏳ Всего: $totalTime мин')),
+                    Chip(label: Text('🍽️ Порций: $servings')),
+                    if (calories > 0) Chip(label: Text('🔥 Калории: $calories ккал')),
+                    if (category != null) Chip(label: Text('🏷️ $category')),
+                    if (cuisine != null) Chip(label: Text('🌍 $cuisine')),
+                    if (difficulty != null) Chip(label: Text('💡 $difficulty')),
+                  ],
                 ),
-              ]),
+                const SizedBox(height: 16),
 
-            // Ингредиенты
-            _buildIngredientsSection(recipe, missing),
-
-            // Пошагово или инструкция
-            if (recipe.steps != null && recipe.steps!.isNotEmpty)
-              _buildSection('Пошагово', children: [
-                ...recipe.steps!.map((step) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
+                // Блок "Недостаточно ингредиентов"
+                if (!canCook)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.red[50],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 30,
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            '${step.stepNumber}.',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
+                        const Text(
+                          '❌ Недостаточно ингредиентов',
+                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                step.description,
-                                style: const TextStyle(fontSize: 16, height: 1.4),
-                              ),
-                              if (step.timeMin != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    '⏱️ ${step.timeMin} мин',
-                                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                        const SizedBox(height: 8),
+                        ...missingIngredients.map((ingredient) {
+                          return Text('• $ingredient');
+                        }).toList(),
                       ],
                     ),
-                  );
-                }).toList(),
-              ])
-            else
-              _buildSection('Инструкция', children: [
-                Text(
-                  recipe.instructions,
-                  style: const TextStyle(fontSize: 16, height: 1.5),
-                ),
-              ]),
-          ],
-        ),
+                  ),
+
+                // Ингредиенты с цветовой индикацией
+                if (recipeIngredients.isNotEmpty)
+                  _buildSection('Ингредиенты', children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: recipeIngredients.map((ingredient) {
+                        final isAvailable = userProducts.containsKey(ingredient);
+                        
+                        return Chip(
+                          label: Text(ingredient),
+                          backgroundColor: isAvailable ? Colors.green[100] : Colors.red[100],
+                          labelStyle: TextStyle(
+                            color: isAvailable ? Colors.green[900] : Colors.red[900],
+                            fontWeight: FontWeight.w500,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ])
+                else
+                  _buildSection('Ингредиенты', children: [
+                    const Text('Ингредиенты не указаны'),
+                  ]),
+
+                // Инструкция
+                _buildSection('Инструкция', children: [
+                  Text(
+                    instructions,
+                    style: const TextStyle(fontSize: 16, height: 1.5),
+                  ),
+                ]),
+              ],
+            ),
+          );
+        },
       ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(16),
-        child: ElevatedButton(
-          onPressed: canCook ? _onCookingPressed : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: canCook ? Colors.orange : Colors.grey,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            elevation: 4,
-          ),
-          child: canCook
-              ? const Text('Готовлю!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))
-              : const Text('Недостаточно ингредиентов', style: TextStyle(fontSize: 18)),
+        child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .collection('products')
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SizedBox.shrink();
+            }
+
+            final userProducts = <String, double>{};
+            if (snapshot.hasData) {
+              for (final doc in snapshot.data!.docs) {
+                final data = doc.data() as Map<String, dynamic>;
+                final name = _getString(data, 'name') ?? '';
+                final amount = (_getDouble(data, 'amount') ?? 0.0);
+                userProducts[name] = amount;
+              }
+            }
+
+            final recipeData = widget.document.data() as Map<String, dynamic>;
+            final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+            
+            final missingCount = recipeIngredients.where((ing) => !userProducts.containsKey(ing)).length;
+            final canCook = missingCount == 0;
+
+            return ElevatedButton(
+              onPressed: canCook ? _onCookingPressed : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: canCook ? Colors.orange : Colors.grey,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: canCook
+                  ? const Text('Готовлю!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))
+                  : const Text('Недостаточно ингредиентов', style: TextStyle(fontSize: 18)),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildIngredientsSection(Recipe recipe, List<MissingIngredientDetail> missing) {
-    final missingNames = missing.map((m) => m.name).toSet();
-
-    return _buildSection('Ингредиенты', children: [
-      if (recipe.detailedIngredients != null && recipe.detailedIngredients!.isNotEmpty)
-        ...recipe.detailedIngredients!.map((detail) {
-          final name = detail.name ?? 'Без названия';
-          final amount = detail.amount ?? 0.0;
-          final unit = detail.unit ?? 'шт';
-
-          final isMissing = missingNames.contains(name);
-          final amountStr = amount == amount.toInt()
-              ? amount.toInt().toString()
-              : amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
-          final text = '$name — $amountStr $unit';
-
-          return Chip(
-            label: Text(text),
-            backgroundColor: isMissing ? Colors.red[100] : Colors.green[100],
-            labelStyle: TextStyle(
-              color: isMissing ? Colors.red[900] : Colors.green[900],
-              fontWeight: FontWeight.w500,
-            ),
-          );
-        }).toList()
-      else
-        ...recipe.ingredients.map((ing) {
-          final name = ing ?? 'Без названия';
-          final isMissing = missing.any((m) => m.name == name);
-          return Chip(
-            label: Text(name),
-            backgroundColor: isMissing ? Colors.red[100] : Colors.green[100],
-            labelStyle: TextStyle(
-              color: isMissing ? Colors.red[900] : Colors.green[900],
-              fontWeight: FontWeight.w500,
-            ),
-          );
-        }).toList(),
-    ]);
+  List<String> _parseRecipeIngredients(dynamic ingredientsData) {
+    final List<String> result = [];
+    
+    if (ingredientsData is List) {
+      for (var item in ingredientsData) {
+        if (item is String) {
+          final trimmed = item.trim();
+          if (trimmed.isNotEmpty) {
+            result.add(trimmed);
+          }
+        }
+      }
+    }
+    
+    return result;
   }
 
   void _shareRecipe() {
+    final recipeData = widget.document.data() as Map<String, dynamic>;
+    final title = _getString(recipeData, 'title') ?? '';
+    final recipeIngredients = _parseRecipeIngredients(recipeData['ingredients']);
+    final instructions = _getString(recipeData, 'instructions') ?? '';
+
     final text = '''
-${widget.recipe.title}
+$title
 
 Ингредиенты:
-${widget.recipe.detailedIngredients != null
-        ? widget.recipe.detailedIngredients!.map((d) {
-            final amount = d.amount ?? 0.0;
-            final amountStr = amount == amount.toInt()
-                ? amount.toInt().toString()
-                : amount.toStringAsFixed(amount % 1 == 0 ? 0 : 1);
-            return '• ${d.name} — $amountStr ${d.unit}';
-          }).join('\n')
-        : widget.recipe.ingredients.map((ing) => '• $ing').join('\n')}
+${recipeIngredients.map((ing) => '• $ing').join('\n')}
 
 Инструкция:
-${widget.recipe.steps != null && widget.recipe.steps!.isNotEmpty
-        ? widget.recipe.steps!.map((s) => '${s.stepNumber}. ${s.description}').join('\n')
-        : widget.recipe.instructions}
+$instructions
 ''';
     Share.share(text);
   }
@@ -288,5 +290,36 @@ ${widget.recipe.steps != null && widget.recipe.steps!.isNotEmpty
         const SizedBox(height: 24),
       ],
     );
+  }
+
+  String? _getString(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    return value is String ? value : null;
+  }
+  
+  int? _getInt(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value == null) return null;
+    
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) {
+      final num = double.tryParse(value);
+      return num?.toInt();
+    }
+    
+    return null;
+  }
+
+  double? _getDouble(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value == null) return null;
+    
+    if (value is num) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value);
+    }
+    
+    return null;
   }
 }

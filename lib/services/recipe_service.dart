@@ -30,12 +30,6 @@ class RecipeService {
     return uniqueCategories.toList()..sort();
   }
 
-  static Future<void> loadRecipes() async {
-    final String jsonString = await rootBundle.loadString('assets/data/recipes.json');
-    final List<dynamic> jsonList = json.decode(jsonString);
-    _recipes = jsonList.map((e) => Recipe.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
   // ✅ НОВАЯ ЛОГИКА: точное сравнение по базовому типу + количество
   static List<Recipe> findMatchingRecipes({
     required List<Product> userProducts,
