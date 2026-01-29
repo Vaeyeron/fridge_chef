@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
+import 'cooking_steps_screen.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
   final DocumentSnapshot document;
@@ -373,9 +374,55 @@ $instructions
   }
 
   void _onCookingPressed() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Готовка начата! Удачи! 👩‍🍳')),
+    final recipeData = widget.document.data() as Map<String, dynamic>;
+    final instructions = _getString(recipeData, 'instructions') ?? '';
+    
+    List<String> steps = _parseInstructions(instructions);
+    
+    if (steps.isEmpty) {
+      steps = ['Инструкция не указана'];
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CookingStepsScreen(
+          recipeTitle: _getString(recipeData, 'title') ?? 'Рецепт',
+          steps: steps,
+          onReturnToRecipe: () {
+            // Возвращаемся к текущему рецепту
+            // (ничего не делаем, так как мы уже находимся в RecipeDetailScreen)
+          },
+        ),
+      ),
     );
+  }
+
+  // Метод для разбора инструкций на шаги
+  List<String> _parseInstructions(String instructions) {
+    if (instructions.trim().isEmpty) return [];
+    
+    // Разбиваем по номерам: "1. ", "2. ", etc.
+    final stepPattern = RegExp(r'\d+\.\s');
+    if (stepPattern.hasMatch(instructions)) {
+      return instructions
+          .split(stepPattern)
+          .where((step) => step.trim().isNotEmpty)
+          .map((step) => step.trim())
+          .toList();
+    }
+    
+    // Разбиваем по точкам с новой строки
+    if (instructions.contains('\n')) {
+      return instructions
+          .split('\n')
+          .where((step) => step.trim().isNotEmpty)
+          .map((step) => step.trim())
+          .toList();
+    }
+    
+    // Если нет явных разделителей — один шаг
+    return [instructions.trim()];
   }
 
   Widget _buildSection(String title, {required List<Widget> children}) {

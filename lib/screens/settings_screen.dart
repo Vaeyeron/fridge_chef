@@ -63,7 +63,7 @@ class SettingsScreen extends StatelessWidget {
           // Информация о приложении
           Center(
             child: Text(
-              'FridgeChef v4.08',
+              'FridgeChef v4.09',
               style: TextStyle(
                 color: Colors.grey[600],
                 fontSize: 12,
