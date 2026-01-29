@@ -88,6 +88,7 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         appBar: AppBar(
           title: const Text('Рецепты'),
           backgroundColor: Colors.orange,
+          foregroundColor: Colors.white,
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Доступные'),
@@ -126,10 +127,10 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
                 controller: _searchController,
                 decoration: InputDecoration(
                   hintText: 'Поиск рецептов...',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search, color: Colors.grey),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear),
+                          icon: const Icon(Icons.clear, color: Colors.grey),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
@@ -348,14 +349,8 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   }
 
   Widget _buildRecipesGrid(List<QueryDocumentSnapshot> recipes) {
-    return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 300,
-        childAspectRatio: 0.85,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-      ),
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       itemCount: recipes.length,
       itemBuilder: (context, i) {
         final doc = recipes[i];
@@ -365,12 +360,14 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         final category = _getString(data, 'category');
         final calories = _getInt(data, 'calories') ?? 0;
         final totalTime = _getInt(data, 'total_time_min') ?? 0;
+        final imageUrl = _getString(data, 'image_url');
         
         return _RecipeCard(
           title: title,
           category: category,
           calories: calories,
           totalTime: totalTime,
+          imageUrl: imageUrl,
           onTap: () {
             Navigator.push(
               context,
@@ -495,11 +492,13 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   }
 }
 
+// ГОРИЗОНТАЛЬНАЯ МИНИ-КАРТОЧКА (БЕЗ ОШИБОК)
 class _RecipeCard extends StatelessWidget {
   final String title;
   final String? category;
   final int calories;
   final int totalTime;
+  final String? imageUrl;
   final VoidCallback onTap;
 
   const _RecipeCard({
@@ -507,75 +506,129 @@ class _RecipeCard extends StatelessWidget {
     this.category,
     this.calories = 0,
     required this.totalTime,
+    this.imageUrl,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final categoryStr = category ?? '';
+    final screenWidth = MediaQuery.of(context).size.width;
+    final cardWidth = screenWidth * 0.95; // 95% ширины экрана
 
-    return Card(
-      clipBehavior: Clip.hardEdge,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (categoryStr.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: Colors.orange.withOpacity(0.2),
-                child: Text(
-                  categoryStr,
-                  style: const TextStyle(
-                    color: Colors.orange,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+    return SizedBox(
+      width: cardWidth,
+      child: Card(
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Row(
+            children: [
+              // ЛЕВАЯ ЧАСТЬ — ТЕКСТ
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Категория
+                      if (category != null && category!.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            category!,
+                            style: const TextStyle(
+                              color: Colors.orange,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+
+                      // Название — крупное
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          height: 1.3,
+                          color: Colors.black,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Время и калории — в строку
+                      Row(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.access_time_outlined, size: 16, color: Colors.grey),
+                              const SizedBox(width: 6),
+                              Text(
+                                '$totalTime мин',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 16),
+                          if (calories > 0)
+                            Row(
+                              children: [
+                                Icon(Icons.whatshot_outlined, size: 16, color: Colors.grey),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '$calories ккал',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+
+              // ПРАВАЯ ЧАСТЬ — ИЗОБРАЖЕНИЕ
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(16),
+                    bottomRight: Radius.circular(16),
+                  ),
+                  image: imageUrl != null && imageUrl!.isNotEmpty
+                      ? DecorationImage(
+                          image: AssetImage('assets/images/$imageUrl'),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                  color: (imageUrl == null || imageUrl!.isEmpty) ? Colors.grey[200] : null,
+                ),
               ),
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _InfoChip('$totalTime мин', Icons.access_time),
-                  if (calories > 0) _InfoChip('$calories ккал', Icons.whatshot),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  final String text;
-  final IconData icon;
-
-  const _InfoChip(this.text, this.icon);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: Colors.grey[600]),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-      ],
     );
   }
 }
