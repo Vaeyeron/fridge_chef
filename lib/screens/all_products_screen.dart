@@ -34,6 +34,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       appBar: AppBar(
         title: const Text('Мои продукты'),
         backgroundColor: Colors.green,
+        foregroundColor: Colors.white, // ← ЕДИНСТВЕННОЕ ИЗМЕНЕНИЕ
         actions: [
           IconButton(
             icon: const Icon(Icons.add, color: Colors.white),

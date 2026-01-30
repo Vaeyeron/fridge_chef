@@ -222,23 +222,51 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
 
             const SizedBox(height: 24),
 
-            // Кнопка действия
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _currentStep == widget.steps.length - 1 ? _finishCooking : _nextStep,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 3,
+            // Кнопки навигации
+            Row(
+              children: [
+                // Кнопка "Назад" (только если не первый шаг)
+                if (_currentStep > 0)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setState(() {
+                          _currentStep--;
+                        });
+                        cookingManager.updateStep(_currentStep);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.orange,
+                        side: const BorderSide(color: Colors.orange),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('← Назад', style: TextStyle(fontSize: 14)),
+                    ),
+                  )
+                else
+                  const Expanded(child: SizedBox()), // Пустое пространство
+
+                const SizedBox(width: 8),
+
+                // Основная кнопка
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _currentStep == widget.steps.length - 1 ? _finishCooking : _nextStep,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 3,
+                    ),
+                    child: Text(
+                      _currentStep == widget.steps.length - 1 ? 'Готово!' : 'К следующему шагу',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ),
-                child: Text(
-                  _currentStep == widget.steps.length - 1 ? 'Готово!' : 'К следующему шагу',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ),
+              ],
             ),
           ],
         ),
