@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import '../cooking_state.dart';
+import 'cooking_complete_screen.dart';
 
 class CookingStepsScreen extends StatefulWidget {
   final String recipeTitle;
   final List<String> steps;
+  final List<Map<String, dynamic>> usedIngredients; // ← Теперь необязательный
   final int initialStep;
-  final VoidCallback? onReturnToRecipe;
 
   const CookingStepsScreen({
     super.key,
     required this.recipeTitle,
     required this.steps,
+    this.usedIngredients = const [], // ← ДЕФОЛТНЫЙ ПУСТОЙ СПИСОК
     this.initialStep = 0,
-    this.onReturnToRecipe,
   });
 
   @override
@@ -91,38 +92,52 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
 
   void _finishCooking() {
     cookingManager.finishCooking();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        contentPadding: const EdgeInsets.all(24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check_circle, size: 60, color: Colors.green),
-            const SizedBox(height: 16),
-            const Text(
-              'Приятного аппетита!',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Вы успешно приготовили ${widget.recipeTitle}!',
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-              textAlign: TextAlign.center,
+    
+    // Если есть ингредиенты — открываем экран завершения
+    if (widget.usedIngredients.isNotEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CookingCompleteScreen(
+            recipeTitle: widget.recipeTitle,
+            usedIngredients: widget.usedIngredients,
+          ),
+        ),
+      );
+    } else {
+      // Если ингредиенты не переданы — просто показываем поздравление
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          contentPadding: const EdgeInsets.all(24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.check_circle, size: 60, color: Colors.green),
+              const SizedBox(height: 16),
+              const Text(
+                'Приятного аппетита!',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Вы успешно приготовили ${widget.recipeTitle}!',
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+              child: const Text('Вернуться к рецептам', style: TextStyle(color: Colors.green)),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-            child: const Text('Вернуться к рецептам', style: TextStyle(color: Colors.green)),
-          ),
-        ],
-      ),
-    );
+      );
+    }
   }
 
   @override

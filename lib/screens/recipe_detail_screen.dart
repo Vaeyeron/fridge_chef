@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
-import 'cooking_steps_screen.dart';
+import 'cooking_steps_screen.dart'; // ← НОВЫЙ ИМПОРТ
 
 class RecipeDetailScreen extends StatefulWidget {
   final DocumentSnapshot document;
@@ -322,6 +322,64 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     return result;
   }
 
+  // НОВЫЙ МЕТОД: передача ингредиентов в экран готовки
+  void _onCookingPressed() {
+    final recipeData = widget.document.data() as Map<String, dynamic>;
+    final instructions = _getString(recipeData, 'instructions') ?? '';
+    final title = _getString(recipeData, 'title') ?? 'Рецепт';
+    
+    // Получаем ингредиенты для удаления после готовки
+    final detailedIngredients = recipeData['detailed_ingredients'] as List?;
+    List<Map<String, dynamic>> usedIngredients = [];
+    if (detailedIngredients != null) {
+      usedIngredients = detailedIngredients
+          .map((item) => item as Map<String, dynamic>)
+          .toList();
+    }
+    
+    List<String> steps = _parseInstructions(instructions);
+    if (steps.isEmpty) steps = ['Инструкция не указана'];
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CookingStepsScreen(
+          recipeTitle: title,
+          steps: steps,
+          usedIngredients: usedIngredients, // ← ПЕРЕДАЁМ ИНГРЕДИЕНТЫ
+          initialStep: 0,
+        ),
+      ),
+    );
+  }
+
+  // Метод для разбора инструкций на шаги
+  List<String> _parseInstructions(String instructions) {
+    if (instructions.trim().isEmpty) return [];
+    
+    // Разбиваем по номерам: "1. ", "2. ", etc.
+    final stepPattern = RegExp(r'\d+\.\s');
+    if (stepPattern.hasMatch(instructions)) {
+      return instructions
+          .split(stepPattern)
+          .where((step) => step.trim().isNotEmpty)
+          .map((step) => step.trim())
+          .toList();
+    }
+    
+    // Разбиваем по точкам с новой строки
+    if (instructions.contains('\n')) {
+      return instructions
+          .split('\n')
+          .where((step) => step.trim().isNotEmpty)
+          .map((step) => step.trim())
+          .toList();
+    }
+    
+    // Если нет явных разделителей — один шаг
+    return [instructions.trim()];
+  }
+
   String _formatAmount(double baseAmount, String originalUnit) {
     if (originalUnit == 'г' || originalUnit == 'кг') {
       if (baseAmount >= 1000) {
@@ -371,58 +429,6 @@ ${recipeIngredients.map((ing) {
 $instructions
 ''';
     Share.share(text);
-  }
-
-  void _onCookingPressed() {
-    final recipeData = widget.document.data() as Map<String, dynamic>;
-    final instructions = _getString(recipeData, 'instructions') ?? '';
-    
-    List<String> steps = _parseInstructions(instructions);
-    
-    if (steps.isEmpty) {
-      steps = ['Инструкция не указана'];
-    }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CookingStepsScreen(
-          recipeTitle: _getString(recipeData, 'title') ?? 'Рецепт',
-          steps: steps,
-          onReturnToRecipe: () {
-            // Возвращаемся к текущему рецепту
-            // (ничего не делаем, так как мы уже находимся в RecipeDetailScreen)
-          },
-        ),
-      ),
-    );
-  }
-
-  // Метод для разбора инструкций на шаги
-  List<String> _parseInstructions(String instructions) {
-    if (instructions.trim().isEmpty) return [];
-    
-    // Разбиваем по номерам: "1. ", "2. ", etc.
-    final stepPattern = RegExp(r'\d+\.\s');
-    if (stepPattern.hasMatch(instructions)) {
-      return instructions
-          .split(stepPattern)
-          .where((step) => step.trim().isNotEmpty)
-          .map((step) => step.trim())
-          .toList();
-    }
-    
-    // Разбиваем по точкам с новой строки
-    if (instructions.contains('\n')) {
-      return instructions
-          .split('\n')
-          .where((step) => step.trim().isNotEmpty)
-          .map((step) => step.trim())
-          .toList();
-    }
-    
-    // Если нет явных разделителей — один шаг
-    return [instructions.trim()];
   }
 
   Widget _buildSection(String title, {required List<Widget> children}) {
