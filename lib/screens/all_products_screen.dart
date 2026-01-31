@@ -34,7 +34,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       appBar: AppBar(
         title: const Text('Мои продукты'),
         backgroundColor: Colors.green,
-        foregroundColor: Colors.white, // ← ЕДИНСТВЕННОЕ ИЗМЕНЕНИЕ
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.add, color: Colors.white),
@@ -369,7 +369,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      '${product.amount.toInt()}',
+                      '${product.amount.toStringAsFixed(product.amount % 1 == 0 ? 0 : 2)}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -461,7 +461,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      '${product.amount.toInt()}',
+                      '${product.amount.toStringAsFixed(product.amount % 1 == 0 ? 0 : 2)}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -513,14 +513,34 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Изменить количество: ${product.fullName}'),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: 'Количество (${product.unit})',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: InputDecoration(
+                labelText: 'Количество (${product.unit})',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+            ),
+            const SizedBox(height: 16),
+            // Единицы измерения (ТОЛЬКО кг, л, шт)
+            DropdownButtonFormField<String>(
+              value: product.unit,
+              items: const [
+                DropdownMenuItem(value: 'кг', child: Text('кг')),
+                DropdownMenuItem(value: 'л', child: Text('л')),
+                DropdownMenuItem(value: 'шт', child: Text('шт')),
+              ],
+              onChanged: null, // Нельзя менять единицу для существующего продукта
+              decoration: InputDecoration(
+                labelText: 'Единица измерения',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(

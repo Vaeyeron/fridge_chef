@@ -4,11 +4,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class CookingCompleteScreen extends StatefulWidget {
   final String recipeTitle;
+  final Map<String, String?> selectedProducts;
+  final Map<String, double> adjustedAmounts;
   final List<Map<String, dynamic>> usedIngredients;
 
   const CookingCompleteScreen({
     super.key,
     required this.recipeTitle,
+    required this.selectedProducts,
+    required this.adjustedAmounts,
     required this.usedIngredients,
   });
 
@@ -19,29 +23,18 @@ class CookingCompleteScreen extends StatefulWidget {
 class _CookingCompleteScreenState extends State<CookingCompleteScreen> {
   bool _isProcessing = false;
 
-  // Конвертирует единицы в базовые (г/мл)
-  double _convertToBaseUnit(double amount, String unit) {
-    switch (unit.toLowerCase()) {
-      case 'кг': return amount * 1000;
-      case 'г': return amount;
-      case 'л': return amount * 1000;
-      case 'мл': return amount;
-      default: return amount; // для штук и других единиц
-    }
+  static const Set<String> _alwaysAvailableIngredients = {
+    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
+    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
+    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
+  };
+
+  bool _isAlwaysAvailable(String ingredientName) {
+    final normalized = ingredientName.toLowerCase().trim();
+    return _alwaysAvailableIngredients.contains(normalized);
   }
 
-  // Конвертирует базовые единицы обратно в исходные
-  double _convertFromBaseUnit(double baseAmount, String originalUnit) {
-    switch (originalUnit.toLowerCase()) {
-      case 'кг': return baseAmount / 1000;
-      case 'г': return baseAmount;
-      case 'л': return baseAmount / 1000;
-      case 'мл': return baseAmount;
-      default: return baseAmount;
-    }
-  }
-
-  Future<void> _removeUsedIngredients() async {
+  Future<void> _removeSelectedProducts() async {
     if (_isProcessing) return;
     
     setState(() => _isProcessing = true);
@@ -50,74 +43,79 @@ class _CookingCompleteScreenState extends State<CookingCompleteScreen> {
       final userId = FirebaseAuth.instance.currentUser!.uid;
       final batch = FirebaseFirestore.instance.batch();
       
-      for (final ingredient in widget.usedIngredients) {
+      final filteredIngredients = widget.usedIngredients.where((ingredient) {
         final name = ingredient['name'] as String;
-        final requiredAmount = (ingredient['amount'] as num).toDouble();
+        return !_isAlwaysAvailable(name);
+      }).toList();
+      
+      for (final ingredient in filteredIngredients) {
+        final name = ingredient['name'] as String;
+        final requiredAmount = widget.adjustedAmounts[name] ?? (ingredient['amount'] as num).toDouble();
         final requiredUnit = ingredient['unit'] as String;
         
-        // Конвертируем требуемое количество в базовые единицы
-        final requiredInBase = _convertToBaseUnit(requiredAmount, requiredUnit);
+        final selectedDocId = widget.selectedProducts[name];
+        if (selectedDocId == null) continue;
         
-        // Находим все продукты с этим base_name
-        final productsSnapshot = await FirebaseFirestore.instance
+        final docSnapshot = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
             .collection('products')
-            .where('base_name', isEqualTo: name)
+            .doc(selectedDocId)
             .get();
             
-        double remainingRequired = requiredInBase;
+        if (!docSnapshot.exists) continue;
         
-        // Обрабатываем каждый найденный продукт
-        for (final doc in productsSnapshot.docs) {
-          if (remainingRequired <= 0) break;
-          
-          final productData = doc.data();
-          final currentAmount = (productData['amount'] as num).toDouble();
-          final currentUnit = productData['unit'] as String;
-          
-          // Конвертируем текущее количество в базовые единицы
-          final currentInBase = _convertToBaseUnit(currentAmount, currentUnit);
-          
-          if (currentInBase <= 0) {
-            // Удаляем пустой продукт
-            batch.delete(doc.reference);
-            continue;
-          }
-          
-          if (currentInBase >= remainingRequired) {
-            // Хватает этого продукта для покрытия остатка
-            final newAmountInBase = currentInBase - remainingRequired;
-            final newAmount = _convertFromBaseUnit(newAmountInBase, currentUnit);
-            
-            if (newAmount <= 0) {
-              batch.delete(doc.reference);
-            } else {
-              batch.update(doc.reference, {'amount': newAmount});
-            }
-            
-            remainingRequired = 0;
-          } else {
-            // Используем весь этот продукт и переходим к следующему
-            batch.delete(doc.reference);
-            remainingRequired -= currentInBase;
-          }
+        final productData = docSnapshot.data()!;
+        final currentAmount = (productData['amount'] as num).toDouble();
+        final currentUnit = productData['unit'] as String;
+        
+        // Конвертируем требуемое количество в единицы продукта
+        double requiredInProductUnit = requiredAmount;
+        
+        // Если в рецепте мл, а в продукте л → конвертируем
+        if (requiredUnit.toLowerCase() == 'мл' && currentUnit.toLowerCase() == 'л') {
+          requiredInProductUnit = requiredAmount / 1000;
+        }
+        // Если в рецепте г, а в продукте кг → конвертируем
+        else if (requiredUnit.toLowerCase() == 'г' && currentUnit.toLowerCase() == 'кг') {
+          requiredInProductUnit = requiredAmount / 1000;
+        }
+        // Если единицы совпадают — оставляем как есть
+        else if (requiredUnit.toLowerCase() != currentUnit.toLowerCase()) {
+          // Разные единицы (например, шт vs кг) — пропускаем
+          continue;
         }
         
-        // Если остались невыполненные требования — игнорируем (пользователь сам добавит)
+        // Вычитаем в единицах продукта
+        final newAmount = currentAmount - requiredInProductUnit;
+        
+        if (newAmount <= 0) {
+          batch.delete(docSnapshot.reference);
+        } else {
+          // Округляем до 2 знаков
+          final roundedAmount = double.parse(newAmount.toStringAsFixed(2));
+          batch.update(docSnapshot.reference, {'amount': roundedAmount});
+        }
       }
       
       await batch.commit();
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Использованные продукты удалены!')),
+          const SnackBar(content: Text('Продукты обработаны!')),
         );
+        
+        // Автоматически возвращаемся к рецептам через 1 секунду
+        Future.delayed(const Duration(milliseconds: 1000), () {
+          if (mounted) {
+            Navigator.popUntil(context, (route) => route.isFirst);
+          }
+        });
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ошибка при удалении продуктов')),
+          const SnackBar(content: Text('Ошибка при обработке продуктов')),
         );
       }
     } finally {
@@ -143,8 +141,8 @@ class _CookingCompleteScreenState extends State<CookingCompleteScreen> {
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Поздравление
             const Icon(Icons.check_circle, size: 80, color: Colors.green),
             const SizedBox(height: 24),
             const Text(
@@ -160,36 +158,10 @@ class _CookingCompleteScreenState extends State<CookingCompleteScreen> {
             ),
             const SizedBox(height: 32),
 
-            // Список использованных ингредиентов
-            const Text(
-              'Использованные ингредиенты:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: ListView.builder(
-                itemCount: widget.usedIngredients.length,
-                itemBuilder: (context, index) {
-                  final ingredient = widget.usedIngredients[index];
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      title: Text(ingredient['name']),
-                      subtitle: Text('${ingredient['amount']} ${ingredient['unit']}'),
-                      leading: const Icon(Icons.food_bank, color: Colors.green),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Кнопка удаления
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _isProcessing ? null : _removeUsedIngredients,
+                onPressed: _isProcessing ? null : _removeSelectedProducts,
                 icon: _isProcessing 
                     ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                     : const Icon(Icons.delete_forever, color: Colors.white),
@@ -208,7 +180,6 @@ class _CookingCompleteScreenState extends State<CookingCompleteScreen> {
 
             const SizedBox(height: 16),
 
-            // Кнопка возврата
             TextButton(
               onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
               child: const Text('Вернуться к рецептам', style: TextStyle(color: Colors.green)),

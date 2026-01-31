@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../cooking_state.dart';
 import 'cooking_complete_screen.dart';
+import 'cooking_adjust_screen.dart';
 
 class CookingStepsScreen extends StatefulWidget {
   final String recipeTitle;
@@ -93,51 +94,16 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
   void _finishCooking() {
     cookingManager.finishCooking();
     
-    // Если есть ингредиенты — открываем экран завершения
-    if (widget.usedIngredients.isNotEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CookingCompleteScreen(
-            recipeTitle: widget.recipeTitle,
-            usedIngredients: widget.usedIngredients,
-          ),
+    // Переходим к экрану настройки
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CookingAdjustScreen(
+          recipeTitle: widget.recipeTitle,
+          usedIngredients: widget.usedIngredients,
         ),
-      );
-    } else {
-      // Если ингредиенты не переданы — просто показываем поздравление
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          contentPadding: const EdgeInsets.all(24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.check_circle, size: 60, color: Colors.green),
-              const SizedBox(height: 16),
-              const Text(
-                'Приятного аппетита!',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Вы успешно приготовили ${widget.recipeTitle}!',
-                style: const TextStyle(fontSize: 16, color: Colors.grey),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-              child: const Text('Вернуться к рецептам', style: TextStyle(color: Colors.green)),
-            ),
-          ],
-        ),
-      );
-    }
+      ),
+    );
   }
 
   @override
