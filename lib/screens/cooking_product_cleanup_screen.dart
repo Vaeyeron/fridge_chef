@@ -19,9 +19,9 @@ class CookingProductCleanupScreen extends StatefulWidget {
 class _CookingProductCleanupScreenState extends State<CookingProductCleanupScreen> {
   bool _isProcessing = false;
   Map<String, List<ProductItem>> _ingredientProducts = {};
-  Map<String, double> _plannedAmounts = {}; // base_name → total planned (в кг/л/шт)
-  Map<String, String> _displayUnits = {}; // base_name → отображаемая единица
-  Map<String, Map<String, double>> _productAmounts = {}; // base_name → {productId → amount}
+  Map<String, double> _plannedAmounts = {};
+  Map<String, String> _displayUnits = {};
+  Map<String, Map<String, double>> _productAmounts = {};
   bool _isLoading = true;
 
   static const Set<String> _alwaysAvailable = {
@@ -32,18 +32,16 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
 
   String _normalize(String name) => name.toLowerCase().trim();
 
-  // Конвертирует любую единицу в кг/л/шт для отображения
   double _convertToDisplayUnit(double amount, String unit) {
     switch (unit.toLowerCase()) {
-      case 'г': return amount / 1000; // г → кг
-      case 'мл': return amount / 1000; // мл → л
+      case 'г': return amount / 1000;
+      case 'мл': return amount / 1000;
       case 'кг': return amount;
       case 'л': return amount;
-      default: return amount; // шт и др.
+      default: return amount;
     }
   }
 
-  // Определяет отображаемую единицу
   String _getDisplayUnit(String originalUnit) {
     switch (originalUnit.toLowerCase()) {
       case 'г':
@@ -52,6 +50,12 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
       case 'л': return 'л';
       default: return 'шт';
     }
+  }
+
+  // НОВЫЙ МЕТОД: проверка просроченности
+  bool _isExpired(Timestamp? expiryTimestamp) {
+    if (expiryTimestamp == null) return false;
+    return expiryTimestamp.toDate().isBefore(DateTime.now());
   }
 
   @override
@@ -72,14 +76,13 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
         final originalAmount = (ingredient['amount'] as num).toDouble();
         final originalUnit = ingredient['unit'] as String;
         
-        // Конвертируем в отображаемые единицы
         final displayAmount = _convertToDisplayUnit(originalAmount, originalUnit);
         final displayUnit = _getDisplayUnit(originalUnit);
         
         _plannedAmounts[normalizedName] = displayAmount;
         _displayUnits[normalizedName] = displayUnit;
         
-        // Загружаем все продукты
+        // Загружаем ВСЕ продукты
         final snapshot = await FirebaseFirestore.instance
             .collection('users')
             .doc(userId)
@@ -87,20 +90,24 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
             .where('base_name', isEqualTo: normalizedName)
             .get();
             
-        final products = snapshot.docs.map((doc) {
+        final allProducts = snapshot.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>;
+          final expiryDate = data['expiry_date'] as Timestamp?;
           return ProductItem(
             id: doc.id,
             fullName: data['full_name'] as String? ?? name,
             amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
             unit: data['unit'] as String? ?? 'шт',
+            expiryDate: expiryDate, // ← ДОБАВЛЕНО
           );
         }).toList();
+        
+        // ФИЛЬТРУЕМ ТОЛЬКО НЕПРОСРОЧЕННЫЕ
+        final products = allProducts.where((product) => !_isExpired(product.expiryDate)).toList();
         
         _ingredientProducts[normalizedName] = products;
         _productAmounts[normalizedName] = {};
         
-        // Автоматическое распределение
         double remaining = displayAmount;
         for (final product in products) {
           if (remaining <= 0) {
@@ -144,7 +151,7 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
         
         for (final productEntry in productIdAmounts.entries) {
           final productId = productEntry.key;
-          final amountToRemove = productEntry.value; // ← УЖЕ В КГ/Л/ШТ!
+          final amountToRemove = productEntry.value;
           
           if (amountToRemove <= 0) continue;
           
@@ -188,7 +195,7 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
     required String productId,
     required double currentAmount,
     required String unit,
-    required double maxAmount, // ← НОВЫЙ ПАРАМЕТР
+    required double maxAmount,
   }) {
     final TextEditingController controller = TextEditingController(text: currentAmount.toString());
 
@@ -223,7 +230,6 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
                     onChanged: (value) {
                       final newAmount = double.tryParse(value) ?? 0.0;
                       if (newAmount > maxAmount) {
-                        // Автоматически ограничиваем
                         controller.text = maxAmount.toString();
                       }
                     },
@@ -353,7 +359,6 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
                           ),
                           const SizedBox(height: 12),
                           
-                          // Продукты с тапабельным количеством
                           ...products.map((product) {
                             final selectedAmount = _productAmounts[normalizedName]?[product.id] ?? 0.0;
                             
@@ -366,7 +371,7 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
                                   productId: product.id,
                                   currentAmount: selectedAmount,
                                   unit: displayUnit,
-                                  maxAmount: product.amount, // ← МАКСИМАЛЬНОЕ ЗНАЧЕНИЕ
+                                  maxAmount: product.amount,
                                 ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -424,11 +429,19 @@ class _CookingProductCleanupScreenState extends State<CookingProductCleanupScree
   }
 }
 
+// ОБНОВЛЁННЫЙ ProductItem
 class ProductItem {
   final String id;
   final String fullName;
   final double amount;
   final String unit;
+  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
 
-  ProductItem({required this.id, required this.fullName, required this.amount, required this.unit});
+  ProductItem({
+    required this.id,
+    required this.fullName,
+    required this.amount,
+    required this.unit,
+    this.expiryDate, // ← ДОБАВЛЕНО
+  });
 }

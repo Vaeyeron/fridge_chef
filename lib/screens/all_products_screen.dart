@@ -161,7 +161,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       final baseName = data['base_name'] as String? ?? fullName;
       final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
       final unit = data['unit'] as String? ?? 'шт';
-      final expiryDate = (data['expiry_date'] as Timestamp?)?.toDate();
+      final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
       
       return ProductItem(
         id: doc.id,
@@ -169,7 +169,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         baseName: baseName,
         amount: amount,
         unit: unit,
-        expiryDate: expiryDate,
+        expiryDate: expiryDate, // ← ДОБАВЛЕНО
       );
     }).toList();
   }
@@ -595,7 +595,7 @@ class ProductItem {
   final String baseName;
   final double amount;
   final String unit;
-  final DateTime? expiryDate;
+  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
 
   ProductItem({
     required this.id,
@@ -603,17 +603,17 @@ class ProductItem {
     required this.baseName,
     required this.amount,
     required this.unit,
-    this.expiryDate,
+    this.expiryDate, // ← ДОБАВЛЕНО
   });
 
   bool get isExpired {
     if (expiryDate == null) return false;
-    return expiryDate!.isBefore(DateTime.now());
+    return expiryDate!.toDate().isBefore(DateTime.now());
   }
 
   String get expiryInfo {
     if (expiryDate == null) return '';
-    final diff = expiryDate!.difference(DateTime.now()).inDays;
+    final diff = expiryDate!.toDate().difference(DateTime.now()).inDays;
     if (diff < 0) {
       return ' (просрочен ${(-diff).toString()} дн.)';
     } else if (diff == 0) {

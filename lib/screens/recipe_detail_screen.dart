@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
-import 'cooking_steps_screen.dart'; // ← НОВЫЙ ИМПОРТ
+import 'cooking_steps_screen.dart';
 
 class RecipeDetailScreen extends StatefulWidget {
   final DocumentSnapshot document;
@@ -19,6 +19,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
     'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
   };
+
+  // НОВЫЙ МЕТОД: проверка просроченности
+  bool _isExpired(Timestamp? expiryTimestamp) {
+    if (expiryTimestamp == null) return false;
+    return expiryTimestamp.toDate().isBefore(DateTime.now());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +58,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             return const Center(child: CircularProgressIndicator(color: Colors.orange));
           }
 
-          final userProducts = <String, ProductItem>{};
+          final userProducts = <String, List<ProductItem>>{}; // ← ИЗМЕНЕНО: список продуктов
           if (productsSnapshot.hasData) {
             for (final doc in productsSnapshot.data!.docs) {
               final data = doc.data() as Map<String, dynamic>;
@@ -60,13 +66,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               final baseName = _getString(data, 'base_name') ?? fullName;
               final amount = (_getDouble(data, 'amount') ?? 0.0);
               final unit = _getString(data, 'unit') ?? 'шт';
+              final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
+              
               if (baseName.isNotEmpty) {
-                userProducts[baseName] = ProductItem(
+                userProducts.putIfAbsent(baseName, () => []).add(ProductItem(
                   fullName: fullName,
                   baseName: baseName,
                   amount: amount,
                   unit: unit,
-                );
+                  expiryDate: expiryDate, // ← ДОБАВЛЕНО
+                ));
               }
             }
           }
@@ -99,28 +108,46 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 unit: ing.unit,
                 isAvailable: true,
                 missingDisplay: '',
+                hasExpired: false, // ← ДОБАВЛЕНО
               ));
               continue;
             }
             
-            final userProduct = userProducts[ing.name];
-            final availableInBase = userProduct != null 
-                ? _convertToBaseUnit(userProduct.amount, userProduct.unit)
-                : 0.0;
+            // Получаем НЕПРОСРОЧЕННЫЕ продукты
+            final availableProducts = userProducts[ing.name]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
+            final availableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
             final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
+            
+            // Проверяем наличие ПРОСРОЧЕННЫХ продуктов
+            final expiredProducts = userProducts[ing.name]?.where((p) => _isExpired(p.expiryDate)).toList() ?? [];
+            final hasExpired = expiredProducts.isNotEmpty;
             
             final isAvailable = availableInBase >= requiredInBase;
             if (!isAvailable) {
               hasMissing = true;
-              final missingInBase = requiredInBase - availableInBase;
-              final missingDisplay = _formatAmount(missingInBase, ing.unit);
-              ingredientStatuses.add(IngredientStatus(
-                name: ing.name,
-                amount: ing.amount,
-                unit: ing.unit,
-                isAvailable: false,
-                missingDisplay: missingDisplay,
-              ));
+              if (hasExpired) {
+                // Есть просроченные, но нет свежих
+                ingredientStatuses.add(IngredientStatus(
+                  name: ing.name,
+                  amount: ing.amount,
+                  unit: ing.unit,
+                  isAvailable: false,
+                  missingDisplay: 'Просрочен',
+                  hasExpired: true, // ← ДОБАВЛЕНО
+                ));
+              } else {
+                // Просто не хватает
+                final missingInBase = requiredInBase - availableInBase;
+                final missingDisplay = _formatAmount(missingInBase, ing.unit);
+                ingredientStatuses.add(IngredientStatus(
+                  name: ing.name,
+                  amount: ing.amount,
+                  unit: ing.unit,
+                  isAvailable: false,
+                  missingDisplay: missingDisplay,
+                  hasExpired: false, // ← ДОБАВЛЕНО
+                ));
+              }
             } else {
               ingredientStatuses.add(IngredientStatus(
                 name: ing.name,
@@ -128,6 +155,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 unit: ing.unit,
                 isAvailable: true,
                 missingDisplay: '',
+                hasExpired: false, // ← ДОБАВЛЕНО
               ));
             }
           }
@@ -207,9 +235,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                         
                         return Chip(
                           label: Text(text),
-                          backgroundColor: status.isAvailable ? Colors.green[100] : Colors.red[100],
+                          backgroundColor: status.isAvailable 
+                              ? Colors.green[100] 
+                              : (status.hasExpired ? Colors.orange[100] : Colors.red[100]), // ← ИЗМЕНЕНО
                           labelStyle: TextStyle(
-                            color: status.isAvailable ? Colors.green[900] : Colors.red[900],
+                            color: status.isAvailable 
+                                ? Colors.green[900] 
+                                : (status.hasExpired ? Colors.orange[900] : Colors.red[900]), // ← ИЗМЕНЕНО
                             fontWeight: FontWeight.w500,
                           ),
                         );
@@ -245,7 +277,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               return const SizedBox.shrink();
             }
 
-            final userProducts = <String, ProductItem>{};
+            final userProducts = <String, List<ProductItem>>{}; // ← ИЗМЕНЕНО
             if (snapshot.hasData) {
               for (final doc in snapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
@@ -253,13 +285,16 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                 final baseName = _getString(data, 'base_name') ?? fullName;
                 final amount = (_getDouble(data, 'amount') ?? 0.0);
                 final unit = _getString(data, 'unit') ?? 'шт';
+                final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
+                
                 if (baseName.isNotEmpty) {
-                  userProducts[baseName] = ProductItem(
+                  userProducts.putIfAbsent(baseName, () => []).add(ProductItem(
                     fullName: fullName,
                     baseName: baseName,
                     amount: amount,
                     unit: unit,
-                  );
+                    expiryDate: expiryDate, // ← ДОБАВЛЕНО
+                  ));
                 }
               }
             }
@@ -272,10 +307,9 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               final normalizedName = ing.name.toLowerCase().trim();
               if (_alwaysAvailableIngredients.contains(normalizedName)) continue;
               
-              final userProduct = userProducts[ing.name];
-              final availableInBase = userProduct != null 
-                  ? _convertToBaseUnit(userProduct.amount, userProduct.unit)
-                  : 0.0;
+              // Только НЕПРОСРОЧЕННЫЕ продукты
+              final availableProducts = userProducts[ing.name]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
+              final availableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
               final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
               
               if (availableInBase < requiredInBase) {
@@ -408,6 +442,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     }
   }
 
+  // ✅ ДОБАВЛЕННЫЙ МЕТОД
   void _shareRecipe() {
     final recipeData = widget.document.data() as Map<String, dynamic>;
     final title = _getString(recipeData, 'title') ?? '';
@@ -479,26 +514,31 @@ class RecipeIngredient {
   RecipeIngredient({required this.name, required this.amount, required this.unit});
 }
 
+// ОБНОВЛЁННЫЙ ProductItem
 class ProductItem {
   final String fullName;
   final String baseName;
   final double amount;
   final String unit;
+  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
 
   ProductItem({
     required this.fullName,
     required this.baseName,
     required this.amount,
     required this.unit,
+    this.expiryDate, // ← ДОБАВЛЕНО
   });
 }
 
+// ОБНОВЛЁННЫЙ IngredientStatus
 class IngredientStatus {
   final String name;
   final double amount;
   final String unit;
   final bool isAvailable;
   final String missingDisplay;
+  final bool hasExpired; // ← ДОБАВЛЕНО
 
   IngredientStatus({
     required this.name,
@@ -506,5 +546,6 @@ class IngredientStatus {
     required this.unit,
     required this.isAvailable,
     required this.missingDisplay,
+    required this.hasExpired, // ← ДОБАВЛЕНО
   });
 }
