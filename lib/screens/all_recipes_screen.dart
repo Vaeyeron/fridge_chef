@@ -74,6 +74,12 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     });
   }
 
+  // НОВЫЙ МЕТОД: проверка просроченности
+  bool _isExpired(Timestamp? expiryTimestamp) {
+    if (expiryTimestamp == null) return false;
+    return expiryTimestamp.toDate().isBefore(DateTime.now());
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -249,20 +255,24 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final userProducts = <String, ProductItem>{};
+            // ИЗМЕНЕНО: используем List<ProductItem>
+            final userProducts = <String, List<ProductItem>>{};
             if (productsSnapshot.hasData) {
               for (final doc in productsSnapshot.data!.docs) {
                 final data = doc.data() as Map<String, dynamic>;
                 final baseName = _getString(data, 'base_name') ?? _getString(data, 'name') ?? '';
                 final amount = (_getDouble(data, 'amount') ?? 0.0);
                 final unit = _getString(data, 'unit') ?? 'шт';
+                final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
+                
                 if (baseName.isNotEmpty) {
-                  userProducts[baseName] = ProductItem(
+                  userProducts.putIfAbsent(baseName, () => []).add(ProductItem(
                     fullName: _getString(data, 'full_name') ?? baseName,
                     baseName: baseName,
                     amount: amount,
                     unit: unit,
-                  );
+                    expiryDate: expiryDate, // ← ДОБАВЛЕНО
+                  ));
                 }
               }
             }
@@ -289,16 +299,12 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
                       continue;
                     }
                     
-                    final userProduct = userProducts[ingredientName];
-                    if (userProduct == null) {
-                      hasAllIngredients = false;
-                      break;
-                    }
-                    
+                    // СУММИРУЕМ ВСЕ НЕПРОСРОЧЕННЫЕ ПРОДУКТЫ
+                    final availableProducts = userProducts[ingredientName]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
+                    final totalAvailableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
                     final requiredInBase = _convertToBaseUnit(requiredAmount, requiredUnit);
-                    final availableInBase = _convertToBaseUnit(userProduct.amount, userProduct.unit);
                     
-                    if (availableInBase < requiredInBase) {
+                    if (totalAvailableInBase < requiredInBase) {
                       hasAllIngredients = false;
                       break;
                     }
@@ -633,16 +639,19 @@ class _RecipeCard extends StatelessWidget {
   }
 }
 
+// ОБНОВЛЁННЫЙ ProductItem
 class ProductItem {
   final String fullName;
   final String baseName;
   final double amount;
   final String unit;
+  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
 
   ProductItem({
     required this.fullName,
     required this.baseName,
     required this.amount,
     required this.unit,
+    this.expiryDate, // ← ДОБАВЛЕНО
   });
 }

@@ -113,20 +113,20 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               continue;
             }
             
-            // Получаем НЕПРОСРОЧЕННЫЕ продукты
+            // СУММИРУЕМ ВСЕ НЕПРОСРОЧЕННЫЕ ПРОДУКТЫ
             final availableProducts = userProducts[ing.name]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
-            final availableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
+            final totalAvailableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
             final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
             
             // Проверяем наличие ПРОСРОЧЕННЫХ продуктов
             final expiredProducts = userProducts[ing.name]?.where((p) => _isExpired(p.expiryDate)).toList() ?? [];
             final hasExpired = expiredProducts.isNotEmpty;
             
-            final isAvailable = availableInBase >= requiredInBase;
+            final isAvailable = totalAvailableInBase >= requiredInBase;
             if (!isAvailable) {
               hasMissing = true;
-              if (hasExpired) {
-                // Есть просроченные, но нет свежих
+              if (hasExpired && totalAvailableInBase == 0) {
+                // Есть только просроченные
                 ingredientStatuses.add(IngredientStatus(
                   name: ing.name,
                   amount: ing.amount,
@@ -136,8 +136,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   hasExpired: true, // ← ДОБАВЛЕНО
                 ));
               } else {
-                // Просто не хватает
-                final missingInBase = requiredInBase - availableInBase;
+                // Не хватает даже с учётом всех свежих
+                final missingInBase = requiredInBase - totalAvailableInBase;
                 final missingDisplay = _formatAmount(missingInBase, ing.unit);
                 ingredientStatuses.add(IngredientStatus(
                   name: ing.name,
@@ -307,12 +307,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               final normalizedName = ing.name.toLowerCase().trim();
               if (_alwaysAvailableIngredients.contains(normalizedName)) continue;
               
-              // Только НЕПРОСРОЧЕННЫЕ продукты
+              // СУММИРУЕМ ВСЕ НЕПРОСРОЧЕННЫЕ ПРОДУКТЫ
               final availableProducts = userProducts[ing.name]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
-              final availableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
+              final totalAvailableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
               final requiredInBase = _convertToBaseUnit(ing.amount, ing.unit);
               
-              if (availableInBase < requiredInBase) {
+              if (totalAvailableInBase < requiredInBase) {
                 canCook = false;
                 break;
               }
