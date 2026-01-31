@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'cooking_product_cleanup_screen.dart';
 import '../cooking_state.dart';
-import 'cooking_complete_screen.dart';
-import 'cooking_adjust_screen.dart';
 
 class CookingStepsScreen extends StatefulWidget {
   final String recipeTitle;
   final List<String> steps;
-  final List<Map<String, dynamic>> usedIngredients; // ← Теперь необязательный
+  final List<Map<String, dynamic>> usedIngredients;
   final int initialStep;
 
   const CookingStepsScreen({
     super.key,
     required this.recipeTitle,
     required this.steps,
-    this.usedIngredients = const [], // ← ДЕФОЛТНЫЙ ПУСТОЙ СПИСОК
+    this.usedIngredients = const [],
     this.initialStep = 0,
   });
 
@@ -38,7 +39,6 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
 
-    // Сохраняем состояние (прогресс)
     cookingManager.startCooking(
       CookingState(
         recipeId: '',
@@ -76,7 +76,7 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
     );
 
     if (shouldCancel == true) {
-      cookingManager.cancelCooking(); // Сбрасываем прогресс
+      cookingManager.cancelCooking();
       Navigator.popUntil(context, (route) => route.isFirst);
     }
   }
@@ -91,14 +91,66 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
     }
   }
 
+  Future<void> _removeUsedIngredients() async {
+    final userId = FirebaseAuth.instance.currentUser!.uid;
+    final batch = FirebaseFirestore.instance.batch();
+
+    for (final ingredient in widget.usedIngredients) {
+      final name = ingredient['name'] as String;
+      final requiredAmount = (ingredient['amount'] as num).toDouble();
+      final requiredUnit = ingredient['unit'] as String;
+
+      // Ищем ВСЕ продукты с этим base_name (в порядке создания)
+      final productsSnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userId)
+          .collection('products')
+          .where('base_name', isEqualTo: name)
+          .orderBy('created_at', descending: false)
+          .get();
+
+      double remaining = requiredAmount;
+
+      for (final doc in productsSnapshot.docs) {
+        if (remaining <= 0) break;
+
+        final data = doc.data() as Map<String, dynamic>;
+        final currentAmount = (data['amount'] as num).toDouble();
+        final currentUnit = data['unit'] as String;
+
+        // Конвертация для старых данных
+        double amountToUse = requiredAmount;
+        if (requiredUnit.toLowerCase() == 'мл' && currentUnit.toLowerCase() == 'л') {
+          amountToUse = requiredAmount / 1000;
+        } else if (requiredUnit.toLowerCase() == 'г' && currentUnit.toLowerCase() == 'кг') {
+          amountToUse = requiredAmount / 1000;
+        }
+
+        if (currentAmount >= amountToUse && remaining > 0) {
+          final newAmount = currentAmount - amountToUse;
+          if (newAmount <= 0) {
+            batch.delete(doc.reference);
+          } else {
+            batch.update(doc.reference, {'amount': double.parse(newAmount.toStringAsFixed(2))});
+          }
+          remaining = 0;
+        } else if (currentAmount > 0) {
+          batch.delete(doc.reference);
+          remaining -= currentAmount;
+        }
+      }
+    }
+
+    await batch.commit();
+  }
+
   void _finishCooking() {
     cookingManager.finishCooking();
     
-    // Переходим к экрану настройки
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CookingAdjustScreen(
+        builder: (_) => CookingProductCleanupScreen(
           recipeTitle: widget.recipeTitle,
           usedIngredients: widget.usedIngredients,
         ),
@@ -117,7 +169,6 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () {
-            // Возвращаемся к вкладке "Рецепты"
             Navigator.popUntil(context, (route) => route.isFirst);
           },
           tooltip: 'Назад к рецептам',
@@ -203,10 +254,10 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
 
             const SizedBox(height: 24),
 
-            // Кнопки навигации
+            // Кнопки навигации со стрелками
             Row(
               children: [
-                // Кнопка "Назад" (только если не первый шаг)
+                // Стрелка "Назад" (только если не первый шаг)
                 if (_currentStep > 0)
                   Expanded(
                     child: OutlinedButton(
@@ -222,15 +273,15 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: const Text('← Назад', style: TextStyle(fontSize: 14)),
+                      child: const Icon(Icons.arrow_back, size: 24),
                     ),
                   )
                 else
-                  const Expanded(child: SizedBox()), // Пустое пространство
+                  const Expanded(child: SizedBox()),
 
                 const SizedBox(width: 8),
 
-                // Основная кнопка
+                // Основная кнопка со стрелкой
                 Expanded(
                   child: ElevatedButton(
                     onPressed: _currentStep == widget.steps.length - 1 ? _finishCooking : _nextStep,
@@ -241,10 +292,9 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 3,
                     ),
-                    child: Text(
-                      _currentStep == widget.steps.length - 1 ? 'Готово!' : 'К следующему шагу',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
+                    child: _currentStep == widget.steps.length - 1
+                        ? const Text('Готово!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))
+                        : const Icon(Icons.arrow_forward, size: 24),
                   ),
                 ),
               ],
