@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'family_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -34,6 +35,23 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: const Text('Аккаунт'),
               ),
             ),
+
+          // Семья (ОБНОВЛЁННЫЙ ЗАГОЛОВОК)
+          _buildSettingsSection('Семья', [
+            _buildSettingItem(
+              Icons.family_restroom,
+              'Семья', // ← ИЗМЕНЕНО С "Управление семьёй" НА "Семья"
+              'Создать семью или присоединиться к существующей',
+              () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const FamilySettingsScreen()),
+                );
+              },
+            ),
+          ]),
+
+          const SizedBox(height: 16),
 
           // Основные настройки
           _buildSettingsSection('Общие', [

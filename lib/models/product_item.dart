@@ -22,6 +22,21 @@ class ProductItem {
     return expiryDate!.isBefore(DateTime.now());
   }
 
+  // ДОБАВЛЕННЫЙ МЕТОД для отображения информации о сроке годности
+  String get expiryInfo {
+    if (expiryDate == null) return '';
+    
+    final diff = expiryDate!.difference(DateTime.now()).inDays;
+    if (diff < 0) {
+      return ' (просрочен ${(-diff).toString()} дн.)';
+    } else if (diff == 0) {
+      return ' (истекает сегодня)';
+    } else if (diff <= 7) {
+      return ' (осталось $diff дн.)';
+    }
+    return '';
+  }
+
   factory ProductItem.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final fullName = data['full_name'] as String? ?? 'Без названия';

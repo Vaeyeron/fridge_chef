@@ -74,7 +74,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'FridgeChef',
       theme: ThemeData(
-        fontFamily: 'NotoSans', // ← ДОБАВЛЕНО
+        fontFamily: 'NotoSans', 
         primarySwatch: Colors.green,
       ),
       home: const MainWrapper(),

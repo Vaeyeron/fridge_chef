@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'cooking_product_cleanup_screen.dart';
 import '../cooking_state.dart';
+import 'cooking_product_cleanup_screen.dart';
 
 class CookingStepsScreen extends StatefulWidget {
+  final String recipeId; // ← ДОБАВЛЕНО
   final String recipeTitle;
   final List<String> steps;
   final List<Map<String, dynamic>> usedIngredients;
@@ -12,9 +11,10 @@ class CookingStepsScreen extends StatefulWidget {
 
   const CookingStepsScreen({
     super.key,
+    required this.recipeId, // ← ДОБАВЛЕНО
     required this.recipeTitle,
     required this.steps,
-    this.usedIngredients = const [],
+    required this.usedIngredients,
     this.initialStep = 0,
   });
 
@@ -41,9 +41,10 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
 
     cookingManager.startCooking(
       CookingState(
-        recipeId: '',
+        recipeId: widget.recipeId, // ← ИСПОЛЬЗУЕМ ID
         recipeTitle: widget.recipeTitle,
         steps: widget.steps,
+        usedIngredients: widget.usedIngredients,
         currentStep: _currentStep,
       ),
     );
@@ -76,8 +77,8 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
     );
 
     if (shouldCancel == true) {
-      cookingManager.cancelCooking();
-      Navigator.popUntil(context, (route) => route.isFirst);
+      cookingManager.cancelCooking(widget.recipeId);
+      Navigator.pop(context);
     }
   }
 
@@ -86,66 +87,13 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
       setState(() {
         _currentStep++;
       });
-      cookingManager.updateStep(_currentStep);
+      cookingManager.updateStep(widget.recipeId, _currentStep);
       _animationController.forward().then((_) => _animationController.reverse());
     }
   }
 
-  Future<void> _removeUsedIngredients() async {
-    final userId = FirebaseAuth.instance.currentUser!.uid;
-    final batch = FirebaseFirestore.instance.batch();
-
-    for (final ingredient in widget.usedIngredients) {
-      final name = ingredient['name'] as String;
-      final requiredAmount = (ingredient['amount'] as num).toDouble();
-      final requiredUnit = ingredient['unit'] as String;
-
-      // Ищем ВСЕ продукты с этим base_name (в порядке создания)
-      final productsSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('products')
-          .where('base_name', isEqualTo: name)
-          .orderBy('created_at', descending: false)
-          .get();
-
-      double remaining = requiredAmount;
-
-      for (final doc in productsSnapshot.docs) {
-        if (remaining <= 0) break;
-
-        final data = doc.data() as Map<String, dynamic>;
-        final currentAmount = (data['amount'] as num).toDouble();
-        final currentUnit = data['unit'] as String;
-
-        // Конвертация для старых данных
-        double amountToUse = requiredAmount;
-        if (requiredUnit.toLowerCase() == 'мл' && currentUnit.toLowerCase() == 'л') {
-          amountToUse = requiredAmount / 1000;
-        } else if (requiredUnit.toLowerCase() == 'г' && currentUnit.toLowerCase() == 'кг') {
-          amountToUse = requiredAmount / 1000;
-        }
-
-        if (currentAmount >= amountToUse && remaining > 0) {
-          final newAmount = currentAmount - amountToUse;
-          if (newAmount <= 0) {
-            batch.delete(doc.reference);
-          } else {
-            batch.update(doc.reference, {'amount': double.parse(newAmount.toStringAsFixed(2))});
-          }
-          remaining = 0;
-        } else if (currentAmount > 0) {
-          batch.delete(doc.reference);
-          remaining -= currentAmount;
-        }
-      }
-    }
-
-    await batch.commit();
-  }
-
   void _finishCooking() {
-    cookingManager.finishCooking();
+    cookingManager.finishCooking(widget.recipeId);
     
     Navigator.push(
       context,
@@ -168,9 +116,7 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
         foregroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () {
-            Navigator.popUntil(context, (route) => route.isFirst);
-          },
+          onPressed: () => Navigator.pop(context),
           tooltip: 'Назад к рецептам',
         ),
         actions: [
@@ -265,7 +211,7 @@ class _CookingStepsScreenState extends State<CookingStepsScreen> with TickerProv
                         setState(() {
                           _currentStep--;
                         });
-                        cookingManager.updateStep(_currentStep);
+                        cookingManager.updateStep(widget.recipeId, _currentStep);
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.orange,

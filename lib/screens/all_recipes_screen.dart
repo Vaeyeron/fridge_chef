@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'recipe_detail_screen.dart';
+import '../cooking_state.dart';
+import '../models/product_item.dart';
+import '../utils/product_loader.dart';
 
 class AllRecipesScreen extends StatefulWidget {
   const AllRecipesScreen({super.key});
@@ -15,13 +18,11 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   String _searchQuery = '';
   bool _showFilters = false;
   
-  // Фильтры
   String _selectedCategory = 'Все категории';
   String _selectedDifficulty = 'Любая';
   String _selectedCuisine = 'Любая';
   RangeValues _calorieRange = const RangeValues(0, 1000);
 
-  // Списки для фильтров
   final List<String> _categories = [
     'Все категории',
     'завтрак',
@@ -48,13 +49,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     'русская',
   ];
 
-  // "Всегда доступные" ингредиенты
-  static const Set<String> _alwaysAvailableIngredients = {
-    'вода', 'соль', 'сахар', 'масло растительное', 'растительное масло',
-    'масло сливочное', 'сливочное масло', 'уксус', 'черный перец',
-    'перец черный', 'перец', 'масло', 'ванильный сахар', 'сода', 'разрыхлитель'
-  };
-
   bool get _hasActiveFilters {
     return _selectedCategory != 'Все категории' ||
         _selectedDifficulty != 'Любая' ||
@@ -74,10 +68,9 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     });
   }
 
-  // НОВЫЙ МЕТОД: проверка просроченности
-  bool _isExpired(Timestamp? expiryTimestamp) {
-    if (expiryTimestamp == null) return false;
-    return expiryTimestamp.toDate().isBefore(DateTime.now());
+  bool _isExpired(DateTime? expiryDate) {
+    if (expiryDate == null) return false;
+    return expiryDate.isBefore(DateTime.now());
   }
 
   @override
@@ -221,7 +214,7 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
             Expanded(
               child: TabBarView(
                 children: [
-                  _buildAvailableRecipesTab(user.uid),
+                  _buildAvailableRecipesTab(),
                   _buildAllRecipesTab(),
                 ],
               ),
@@ -232,100 +225,26 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     );
   }
 
-  Widget _buildAvailableRecipesTab(String userId) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('recipes').snapshots(),
-      builder: (context, recipesSnapshot) {
-        if (recipesSnapshot.connectionState == ConnectionState.waiting) {
+  Widget _buildAvailableRecipesTab() {
+    return FutureBuilder<List<QueryDocumentSnapshot>>(
+      future: _loadAvailableRecipes(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
         
-        if (!recipesSnapshot.hasData || recipesSnapshot.data!.docs.isEmpty) {
-          return const Center(child: Text('Нет рецептов'));
+        if (snapshot.hasError || !snapshot.hasData) {
+          return const Center(child: Text('Ошибка загрузки'));
         }
-
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .collection('products')
-              .snapshots(),
-          builder: (context, productsSnapshot) {
-            if (productsSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            // ИЗМЕНЕНО: используем List<ProductItem>
-            final userProducts = <String, List<ProductItem>>{};
-            if (productsSnapshot.hasData) {
-              for (final doc in productsSnapshot.data!.docs) {
-                final data = doc.data() as Map<String, dynamic>;
-                final baseName = _getString(data, 'base_name') ?? _getString(data, 'name') ?? '';
-                final amount = (_getDouble(data, 'amount') ?? 0.0);
-                final unit = _getString(data, 'unit') ?? 'шт';
-                final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
-                
-                if (baseName.isNotEmpty) {
-                  userProducts.putIfAbsent(baseName, () => []).add(ProductItem(
-                    fullName: _getString(data, 'full_name') ?? baseName,
-                    baseName: baseName,
-                    amount: amount,
-                    unit: unit,
-                    expiryDate: expiryDate, // ← ДОБАВЛЕНО
-                  ));
-                }
-              }
-            }
-
-            final availableRecipes = <QueryDocumentSnapshot>[];
-            final allRecipes = recipesSnapshot.data!.docs;
-
-            for (final recipeDoc in allRecipes) {
-              final recipeData = recipeDoc.data() as Map<String, dynamic>;
-              final detailedIngredients = recipeData['detailed_ingredients'];
-              
-              bool hasAllIngredients = true;
-              
-              if (detailedIngredients is List) {
-                for (var item in detailedIngredients) {
-                  if (item is Map<String, dynamic>) {
-                    final ingredientName = _getString(item, 'name') ?? '';
-                    final requiredAmount = _getDouble(item, 'amount') ?? 1.0;
-                    final requiredUnit = _getString(item, 'unit') ?? 'шт';
-                    
-                    if (ingredientName.isEmpty) continue;
-                    
-                    if (_isAlwaysAvailable(ingredientName)) {
-                      continue;
-                    }
-                    
-                    // СУММИРУЕМ ВСЕ НЕПРОСРОЧЕННЫЕ ПРОДУКТЫ
-                    final availableProducts = userProducts[ingredientName]?.where((p) => !_isExpired(p.expiryDate)).toList() ?? [];
-                    final totalAvailableInBase = availableProducts.fold(0.0, (sum, p) => sum + _convertToBaseUnit(p.amount, p.unit));
-                    final requiredInBase = _convertToBaseUnit(requiredAmount, requiredUnit);
-                    
-                    if (totalAvailableInBase < requiredInBase) {
-                      hasAllIngredients = false;
-                      break;
-                    }
-                  }
-                }
-              }
-              
-              if (hasAllIngredients) {
-                availableRecipes.add(recipeDoc);
-              }
-            }
-            
-            final filteredRecipes = _filterRecipes(availableRecipes);
-            
-            if (filteredRecipes.isEmpty) {
-              return const Center(child: Text('Нет доступных рецептов'));
-            }
-            
-            return _buildRecipesGrid(filteredRecipes);
-          },
-        );
+        
+        final availableRecipes = snapshot.data!;
+        final filteredRecipes = _filterRecipes(availableRecipes);
+        
+        if (filteredRecipes.isEmpty) {
+          return const Center(child: Text('Нет доступных рецептов'));
+        }
+        
+        return _buildRecipesGrid(filteredRecipes);
       },
     );
   }
@@ -385,6 +304,48 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
         );
       },
     );
+  }
+
+  Future<List<QueryDocumentSnapshot>> _loadAvailableRecipes() async {
+    final recipesSnapshot = await FirebaseFirestore.instance.collection('recipes').get();
+    final allRecipes = recipesSnapshot.docs;
+    
+    final availableRecipes = <QueryDocumentSnapshot>[];
+    
+    for (final recipeDoc in allRecipes) {
+      final recipeData = recipeDoc.data() as Map<String, dynamic>;
+      final detailedIngredients = recipeData['detailed_ingredients'];
+      
+      bool hasAllIngredients = true;
+      
+      if (detailedIngredients is List) {
+        final recipeIngredients = detailedIngredients.map((item) {
+          if (item is Map<String, dynamic>) {
+            return RecipeIngredient(
+              name: _getString(item, 'name') ?? '',
+              amount: _getDouble(item, 'amount') ?? 1.0,
+              unit: _getString(item, 'unit') ?? 'шт',
+            );
+          }
+          return RecipeIngredient(name: '', amount: 0, unit: 'шт');
+        }).where((ing) => ing.name.isNotEmpty).toList();
+        
+        hasAllIngredients = await cookingManager.canStartCooking(
+          recipeId: recipeDoc.id,
+          usedIngredients: recipeIngredients.map((ing) => {
+            'name': ing.name,
+            'amount': ing.amount,
+            'unit': ing.unit,
+          }).toList(),
+        );
+      }
+      
+      if (hasAllIngredients) {
+        availableRecipes.add(recipeDoc);
+      }
+    }
+    
+    return availableRecipes;
   }
 
   List<QueryDocumentSnapshot> _filterRecipes(List<QueryDocumentSnapshot> recipes) {
@@ -482,11 +443,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
     return null;
   }
 
-  bool _isAlwaysAvailable(String ingredientName) {
-    final normalized = ingredientName.toLowerCase().trim();
-    return _alwaysAvailableIngredients.contains(normalized);
-  }
-
   double _convertToBaseUnit(double amount, String unit) {
     switch (unit.toLowerCase()) {
       case 'кг': return amount * 1000;
@@ -498,7 +454,6 @@ class _AllRecipesScreenState extends State<AllRecipesScreen> {
   }
 }
 
-// ГОРИЗОНТАЛЬНАЯ МИНИ-КАРТОЧКА (БЕЗ ОШИБОК)
 class _RecipeCard extends StatelessWidget {
   final String title;
   final String? category;
@@ -519,7 +474,7 @@ class _RecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final cardWidth = screenWidth * 0.95; // 95% ширины экрана
+    final cardWidth = screenWidth * 0.95;
 
     return SizedBox(
       width: cardWidth,
@@ -532,7 +487,6 @@ class _RecipeCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: Row(
             children: [
-              // ЛЕВАЯ ЧАСТЬ — ТЕКСТ
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -540,7 +494,6 @@ class _RecipeCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Категория
                       if (category != null && category!.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -559,7 +512,6 @@ class _RecipeCard extends StatelessWidget {
                         ),
                       const SizedBox(height: 8),
 
-                      // Название — крупное
                       Text(
                         title,
                         style: const TextStyle(
@@ -573,7 +525,6 @@ class _RecipeCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      // Время и калории — в строку
                       Row(
                         children: [
                           Row(
@@ -613,7 +564,6 @@ class _RecipeCard extends StatelessWidget {
                 ),
               ),
 
-              // ПРАВАЯ ЧАСТЬ — ИЗОБРАЖЕНИЕ
               Container(
                 width: 120,
                 height: 120,
@@ -639,19 +589,10 @@ class _RecipeCard extends StatelessWidget {
   }
 }
 
-// ОБНОВЛЁННЫЙ ProductItem
-class ProductItem {
-  final String fullName;
-  final String baseName;
+class RecipeIngredient {
+  final String name;
   final double amount;
   final String unit;
-  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
 
-  ProductItem({
-    required this.fullName,
-    required this.baseName,
-    required this.amount,
-    required this.unit,
-    this.expiryDate, // ← ДОБАВЛЕНО
-  });
+  RecipeIngredient({required this.name, required this.amount, required this.unit});
 }

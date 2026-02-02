@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'product_input_form.dart';
+import '../models/product_item.dart';
 
 class AllProductsScreen extends StatefulWidget {
   const AllProductsScreen({super.key});
@@ -14,10 +15,10 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
-  // Категории продуктов
   static const Map<String, IconData> _categories = {
     'Молочные продукты': Icons.local_drink,
     'Мясо и рыба': Icons.fastfood,
+    'Яйца': Icons.egg,
     'Овощи и фрукты': Icons.grain,
     'Бакалея': Icons.shopping_bag,
     'Напитки': Icons.wine_bar,
@@ -43,106 +44,104 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Поле поиска
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Поиск продуктов...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.green.shade400),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.green.shade600, width: 2),
-                ),
-              ),
-              onChanged: (value) => setState(() => _searchQuery = value),
-            ),
-          ),
+      body: FutureBuilder<Stream<QuerySnapshot>>(
+        future: _loadProductsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          
+          if (snapshot.hasError || !snapshot.hasData) {
+            return const Center(child: Text('Ошибка загрузки данных'));
+          }
 
-          // Список продуктов с категориями
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseAuth.instance.currentUser != null
-                  ? FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(FirebaseAuth.instance.currentUser!.uid)
-                      .collection('products')
-                      .snapshots()
-                  : Stream.empty(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+          final productsStream = snapshot.data!;
+          return StreamBuilder<QuerySnapshot>(
+            stream: productsStream,
+            builder: (context, streamSnapshot) {
+              if (streamSnapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-                List<ProductItem> allProducts = [];
-                if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
-                  allProducts = _parseProducts(snapshot.data!.docs);
-                }
+              List<ProductItem> allProducts = [];
+              if (streamSnapshot.hasData && streamSnapshot.data!.docs.isNotEmpty) {
+                allProducts = _parseProducts(streamSnapshot.data!.docs);
+              }
 
-                // Применяем поиск
-                final searchLower = _searchQuery.toLowerCase().trim();
-                List<ProductItem> filteredProducts = allProducts;
-                
-                if (searchLower.isNotEmpty) {
-                  filteredProducts = allProducts
-                      .where((p) => p.fullName.toLowerCase().contains(searchLower))
-                      .toList();
-                }
+              final searchLower = _searchQuery.toLowerCase().trim();
+              List<ProductItem> filteredProducts = allProducts;
+              
+              if (searchLower.isNotEmpty) {
+                filteredProducts = allProducts
+                    .where((p) => p.fullName.toLowerCase().contains(searchLower))
+                    .toList();
+              }
 
-                // Группируем по категориям
-                final categorizedProducts = _groupProductsByCategory(filteredProducts);
-                final expiredProducts = filteredProducts.where((p) => p.isExpired).toList();
-                final hasExpiredProducts = expiredProducts.isNotEmpty;
+              final categorizedProducts = _groupProductsByCategory(filteredProducts);
+              final expiredProducts = filteredProducts.where((p) => p.isExpired).toList();
+              final hasExpiredProducts = expiredProducts.isNotEmpty;
 
-                return DefaultTabController(
-                  length: hasExpiredProducts ? 2 : 1,
-                  child: Column(
-                    children: [
-                      if (hasExpiredProducts)
-                        Container(
-                          color: Colors.green[50],
-                          child: TabBar(
-                            indicatorColor: Colors.green,
-                            labelColor: Colors.green,
-                            unselectedLabelColor: Colors.grey,
-                            tabs: const [
-                              Tab(text: 'Все продукты'),
-                              Tab(text: 'Просроченные'),
-                            ],
+              return DefaultTabController(
+                length: hasExpiredProducts ? 2 : 1,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Поиск продуктов...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.green.shade400),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.green.shade600, width: 2),
                           ),
                         ),
-                      Expanded(
-                        child: TabBarView(
-                          children: [
-                            _buildProductList(categorizedProducts, isExpiredList: false),
-                            if (hasExpiredProducts) 
-                              _buildExpiredProductList(expiredProducts),
+                        onChanged: (value) => setState(() => _searchQuery = value),
+                      ),
+                    ),
+
+                    if (hasExpiredProducts)
+                      Container(
+                        color: Colors.green[50],
+                        child: TabBar(
+                          indicatorColor: Colors.green,
+                          labelColor: Colors.green,
+                          unselectedLabelColor: Colors.grey,
+                          tabs: const [
+                            Tab(text: 'Все продукты'),
+                            Tab(text: 'Просроченные'),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _buildProductList(categorizedProducts, isExpiredList: false),
+                          if (hasExpiredProducts) 
+                            _buildExpiredProductList(expiredProducts),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -154,6 +153,38 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
     );
   }
 
+  Future<Stream<QuerySnapshot>> _loadProductsStream() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return Stream.empty();
+    }
+    
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+          
+      final familyCode = userDoc.data()?['family_code'] as String?;
+      
+      if (familyCode != null) {
+        return FirebaseFirestore.instance
+            .collection('families')
+            .doc(familyCode)
+            .collection('products')
+            .snapshots();
+      } else {
+        return FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('products')
+            .snapshots();
+      }
+    } catch (e) {
+      return Stream.empty();
+    }
+  }
+
   List<ProductItem> _parseProducts(List<QueryDocumentSnapshot> docs) {
     return docs.map((doc) {
       final data = doc.data() as Map<String, dynamic>;
@@ -161,7 +192,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       final baseName = data['base_name'] as String? ?? fullName;
       final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
       final unit = data['unit'] as String? ?? 'шт';
-      final expiryDate = data['expiry_date'] as Timestamp?; // ← ДОБАВЛЕНО
+      final expiryDate = (data['expiry_date'] as Timestamp?)?.toDate();
       
       return ProductItem(
         id: doc.id,
@@ -169,14 +200,17 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         baseName: baseName,
         amount: amount,
         unit: unit,
-        expiryDate: expiryDate, // ← ДОБАВЛЕНО
+        expiryDate: expiryDate,
       );
     }).toList();
   }
 
-  // Определяем категорию по названию продукта
   String _determineCategory(String productName) {
     final lowerName = productName.toLowerCase();
+    
+    if (lowerName.contains('яйцо') || lowerName.contains('яйца')) {
+      return 'Яйца';
+    }
     
     if (lowerName.contains('молоко') || 
         lowerName.contains('сыр') || 
@@ -192,8 +226,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         lowerName.contains('говядина') || 
         lowerName.contains('свинина') || 
         lowerName.contains('рыба') || 
-        lowerName.contains('морепродукты') || 
-        lowerName.contains('яйцо')) {
+        lowerName.contains('морепродукты')) {
       return 'Мясо и рыба';
     }
     
@@ -274,12 +307,11 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
     return 'Другое';
   }
 
-  // Группируем продукты по категориям
   Map<String, List<ProductItem>> _groupProductsByCategory(List<ProductItem> products) {
     final Map<String, List<ProductItem>> grouped = {};
     
     for (final product in products) {
-      if (!product.isExpired) { // Только не просроченные
+      if (!product.isExpired) {
         final category = _determineCategory(product.fullName);
         grouped.putIfAbsent(category, () => []).add(product);
       }
@@ -298,7 +330,6 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
       );
     }
 
-    // Сортируем категории в нужном порядке
     final sortedCategories = _categories.keys
         .where((category) => categorizedProducts.containsKey(category))
         .toList();
@@ -343,19 +374,9 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                   onPressed: () async {
                     final newAmount = product.amount - 1;
                     if (newAmount <= 0) {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .collection('products')
-                          .doc(product.id)
-                          .delete();
+                      await _deleteProduct(product);
                     } else {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .collection('products')
-                          .doc(product.id)
-                          .update({'amount': newAmount});
+                      await _updateProductAmount(product, newAmount);
                     }
                   },
                 ),
@@ -378,24 +399,14 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                 IconButton(
                   icon: const Icon(Icons.add, size: 18),
                   onPressed: () async {
-                    await FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .collection('products')
-                        .doc(product.id)
-                        .update({'amount': FieldValue.increment(1)});
+                    await _updateProductAmount(product, product.amount + 1);
                   },
                 ),
                 
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                   onPressed: () {
-                    FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .collection('products')
-                        .doc(product.id)
-                        .delete();
+                    _deleteProduct(product);
                   },
                 ),
               ],
@@ -435,19 +446,9 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                   onPressed: () async {
                     final newAmount = product.amount - 1;
                     if (newAmount <= 0) {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .collection('products')
-                          .doc(product.id)
-                          .delete();
+                      await _deleteProduct(product);
                     } else {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .collection('products')
-                          .doc(product.id)
-                          .update({'amount': newAmount});
+                      await _updateProductAmount(product, newAmount);
                     }
                   },
                 ),
@@ -470,24 +471,14 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                 IconButton(
                   icon: const Icon(Icons.add, size: 18),
                   onPressed: () async {
-                    await FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .collection('products')
-                        .doc(product.id)
-                        .update({'amount': FieldValue.increment(1)});
+                    await _updateProductAmount(product, product.amount + 1);
                   },
                 ),
                 
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                   onPressed: () {
-                    FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .collection('products')
-                        .doc(product.id)
-                        .delete();
+                    _deleteProduct(product);
                   },
                 ),
               ],
@@ -496,6 +487,62 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         }).toList(),
       ),
     );
+  }
+
+  Future<void> _updateProductAmount(ProductItem product, double newAmount) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+        
+    final familyCode = userDoc.data()?['family_code'] as String?;
+    
+    if (familyCode != null) {
+      await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyCode)
+          .collection('products')
+          .doc(product.id)
+          .update({'amount': newAmount});
+    } else {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('products')
+          .doc(product.id)
+          .update({'amount': newAmount});
+    }
+  }
+
+  Future<void> _deleteProduct(ProductItem product) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    final userDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+        
+    final familyCode = userDoc.data()?['family_code'] as String?;
+    
+    if (familyCode != null) {
+      await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyCode)
+          .collection('products')
+          .doc(product.id)
+          .delete();
+    } else {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('products')
+          .doc(product.id)
+          .delete();
+    }
   }
 
   String _getProductCountLabel(int count) {
@@ -526,7 +573,6 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
               autofocus: true,
             ),
             const SizedBox(height: 16),
-            // Единицы измерения (ТОЛЬКО кг, л, шт)
             DropdownButtonFormField<String>(
               value: product.unit,
               items: const [
@@ -534,7 +580,7 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
                 DropdownMenuItem(value: 'л', child: Text('л')),
                 DropdownMenuItem(value: 'шт', child: Text('шт')),
               ],
-              onChanged: null, // Нельзя менять единицу для существующего продукта
+              onChanged: null,
               decoration: InputDecoration(
                 labelText: 'Единица измерения',
                 border: OutlineInputBorder(),
@@ -564,19 +610,9 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
               }
               
               if (newAmount <= 0) {
-                await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(FirebaseAuth.instance.currentUser!.uid)
-                    .collection('products')
-                    .doc(product.id)
-                    .delete();
+                await _deleteProduct(product);
               } else {
-                await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(FirebaseAuth.instance.currentUser!.uid)
-                    .collection('products')
-                    .doc(product.id)
-                    .update({'amount': newAmount});
+                await _updateProductAmount(product, newAmount);
               }
               
               Navigator.pop(context);
@@ -586,41 +622,5 @@ class _AllProductsScreenState extends State<AllProductsScreen> {
         ],
       ),
     );
-  }
-}
-
-class ProductItem {
-  final String id;
-  final String fullName;
-  final String baseName;
-  final double amount;
-  final String unit;
-  final Timestamp? expiryDate; // ← ДОБАВЛЕНО
-
-  ProductItem({
-    required this.id,
-    required this.fullName,
-    required this.baseName,
-    required this.amount,
-    required this.unit,
-    this.expiryDate, // ← ДОБАВЛЕНО
-  });
-
-  bool get isExpired {
-    if (expiryDate == null) return false;
-    return expiryDate!.toDate().isBefore(DateTime.now());
-  }
-
-  String get expiryInfo {
-    if (expiryDate == null) return '';
-    final diff = expiryDate!.toDate().difference(DateTime.now()).inDays;
-    if (diff < 0) {
-      return ' (просрочен ${(-diff).toString()} дн.)';
-    } else if (diff == 0) {
-      return ' (истекает сегодня)';
-    } else if (diff <= 7) {
-      return ' (осталось $diff дн.)';
-    }
-    return '';
   }
 }
