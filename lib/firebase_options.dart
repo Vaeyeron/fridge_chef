@@ -1,25 +1,28 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart'; 
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
-    // Определяем платформу автоматически
     if (kIsWeb) {
       return web;
-    } else {
-      // Для Android/iOS — нужно добавить отдельные конфиги
-      // Пока используем web как fallback
-      return web;
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        throw UnsupportedError('Android not configured yet.');
+      case TargetPlatform.iOS:
+        throw UnsupportedError('iOS not configured yet.');
+      default:
+        throw UnsupportedError('DefaultFirebaseOptions are not supported for this platform.');
     }
   }
 
-  static FirebaseOptions get web => FirebaseOptions(
-        apiKey: "AIzaSyDcM1frNJX7tDfZiU1fF75QX6G0cRmN2qk",
-        authDomain: "fridgechef-e053a.firebaseapp.com",
-        projectId: "fridgechef-e053a",
-        storageBucket: "fridgechef-e053a.firebasestorage.app",
-        messagingSenderId: "888065269077",
-        appId: "1:888065269077:web:d717b707930dd3cd5263dc",
-        measurementId: "G-3FLHEEMF2E", // опционально
-      );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDcM1frNJX7tDfZiU1fF75QX6G0cRmN2qk',
+    appId: '1:888065269077:web:d717b707930dd3cd5263dc',
+    messagingSenderId: '888065269077',
+    projectId: 'fridgechef-e053a',
+    authDomain: 'fridgechef-e053a.firebaseapp.com',
+    storageBucket: 'fridgechef-e053a.firebasestorage.app',
+  );
 }
